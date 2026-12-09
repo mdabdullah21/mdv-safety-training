@@ -1,0 +1,429 @@
+/*
+Theme Name: I&G Training Academy (Elementor Pro Ready)
+Theme URI: https://igacademy.mt
+Author: I&G Training Academy
+Author URI: https://igacademy.mt
+Description: Exact custom WordPress + Elementor Theme for I&G Training Academy ("Initiative to Grow"). Includes Face-to-Face, Live Online, and Pre-Recorded Health & Safety courses, automatic video progress & quizzes, Stripe/Google Pay fiscal receipts, Business Manager employee portal, and full Elementor drag-and-drop editing.
+Version: 1.3.0
+Requires at least: 6.0
+Tested up to: 6.7
+Requires PHP: 8.0
+License: GNU General Public License v2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: mdv-safety
+*/
+
+:root {
+  --ig-radius: 0.875rem;
+  --ig-radius-lg: 0.875rem;
+  --ig-radius-xl: 1.125rem;
+  --ig-radius-2xl: 1.375rem;
+  --ig-radius-3xl: 1.625rem;
+  --ig-bg: oklch(100% 0 0);
+  --ig-fg: oklch(22% 0.06 265);
+  --ig-card: oklch(100% 0 0);
+  --ig-primary: oklch(43% 0.18 264);
+  --ig-primary-hover: oklch(38% 0.18 264);
+  --ig-primary-fg: oklch(99% 0 0);
+  --ig-secondary: oklch(97.5% 0.006 255);
+  --ig-muted: oklch(96.5% 0.008 255);
+  --ig-muted-fg: oklch(52% 0.03 258);
+  --ig-accent: oklch(95% 0.035 88);
+  --ig-accent-fg: oklch(42% 0.08 70);
+  --ig-border: oklch(92% 0.012 255);
+  --ig-input: oklch(90% 0.015 255);
+  --ig-navy: oklch(25% 0.09 266);
+  --ig-navy-deep: oklch(20% 0.08 266);
+  --ig-navy-fg: oklch(97% 0.01 255);
+  --ig-gold: oklch(78% 0.13 84);
+  --ig-gold-deep: oklch(55% 0.1 68);
+  --ig-gold-fg: oklch(22% 0.06 265);
+  --ig-success: oklch(60% 0.16 150);
+  --ig-warning: oklch(72% 0.16 65);
+  --ig-whatsapp: oklch(70% 0.17 150);
+  --ig-gradient-hero: radial-gradient(120% 80% at 0% 0%, oklch(95% 0.035 88 / 0.7), transparent 55%), radial-gradient(90% 70% at 100% 10%, oklch(92% 0.05 264 / 0.6), transparent 60%);
+  --ig-gradient-navy: linear-gradient(140deg, oklch(22% 0.08 266), oklch(32% 0.14 264));
+  --ig-gradient-gold: linear-gradient(135deg, oklch(85% 0.12 90), oklch(72% 0.13 78));
+  --ig-shadow-soft: 0 1px 2px oklch(25% 0.09 266 / 0.06), 0 8px 24px -12px oklch(25% 0.09 266 / 0.18);
+  --ig-shadow-lift: 0 2px 4px oklch(25% 0.09 266 / 0.06), 0 24px 48px -20px oklch(25% 0.09 266 / 0.35);
+  --ig-font-display: 'Manrope', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --ig-font-body: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  /* Compatibility aliases */
+  --mdv-navy: var(--ig-navy);
+  --mdv-slate: var(--ig-muted-fg);
+  --mdv-muted: var(--ig-muted-fg);
+  --mdv-border: var(--ig-border);
+  --mdv-font-display: var(--ig-font-display);
+  --mdv-font-body: var(--ig-font-body);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--ig-font-body);
+  background-color: var(--ig-bg);
+  color: var(--ig-fg);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--ig-font-display);
+  color: var(--ig-navy);
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+  margin-top: 0;
+}
+
+img { max-width: 100%; height: auto; }
+a { color: inherit; text-decoration: none; }
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--ig-primary);
+  outline-offset: 2px;
+}
+
+.mdv-container,
+.ig-container {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .mdv-container,
+  .ig-container {
+    padding-inline: 2rem;
+  }
+}
+
+.ig-svg {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+/* Pill Buttons */
+.mdv-btn,
+.ig-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  border-radius: 9999px;
+  padding: 0.7rem 1.35rem;
+  font-family: var(--ig-font-body);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.2;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mdv-btn:disabled,
+.ig-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.mdv-btn-primary,
+.ig-btn-primary {
+  background-color: var(--ig-primary);
+  color: var(--ig-primary-fg);
+}
+.mdv-btn-primary:hover,
+.ig-btn-primary:hover {
+  background-color: var(--ig-primary-hover);
+}
+
+.mdv-btn-accent,
+.mdv-btn-gold,
+.ig-btn-gold {
+  background-image: var(--ig-gradient-gold);
+  color: var(--ig-gold-fg);
+}
+.mdv-btn-accent:hover,
+.mdv-btn-gold:hover,
+.ig-btn-gold:hover {
+  filter: brightness(0.96);
+}
+
+.mdv-btn-outline,
+.ig-btn-outline {
+  background-color: var(--ig-bg);
+  border-color: var(--ig-border);
+  color: var(--ig-fg);
+}
+.mdv-btn-outline:hover,
+.ig-btn-outline:hover {
+  background-color: var(--ig-secondary);
+}
+
+.ig-btn-ghost-light {
+  background-color: transparent;
+  border-color: oklch(100% 0 0 / 0.25);
+  color: var(--ig-navy-fg);
+}
+.ig-btn-ghost-light:hover {
+  background-color: oklch(100% 0 0 / 0.1);
+}
+
+/* Sticky Blurred Header */
+.mdv-site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background-color: oklch(100% 0 0 / 0.9);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mdv-site-header.is-scrolled {
+  border-bottom-color: var(--ig-border);
+}
+
+.mdv-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  height: 5rem;
+  transition: height 0.2s ease;
+}
+
+.mdv-site-header.is-scrolled .mdv-header-inner {
+  height: 4.25rem;
+}
+
+.mdv-brand {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.mdv-brand img,
+.mdv-brand svg {
+  height: 3.25rem;
+  width: auto;
+  transition: height 0.2s ease;
+}
+
+.mdv-site-header.is-scrolled .mdv-brand img,
+.mdv-site-header.is-scrolled .mdv-brand svg {
+  height: 2.65rem;
+}
+
+.mdv-nav {
+  display: none;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.mdv-nav ul {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 0.25rem;
+}
+
+.mdv-nav a {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ig-muted-fg);
+  white-space: nowrap;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.mdv-nav a:hover,
+.mdv-nav li.current-menu-item > a,
+.mdv-nav a[aria-current="page"] {
+  color: var(--ig-primary);
+}
+
+.mdv-header-actions {
+  display: none;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
+.mdv-mobile-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  color: var(--ig-navy);
+  cursor: pointer;
+}
+
+.mdv-mobile-drawer {
+  display: none;
+  border-top: 1px solid var(--ig-border);
+  background: var(--ig-bg);
+  padding: 1rem 1.25rem 1.5rem;
+}
+
+.mdv-mobile-drawer.is-open {
+  display: block;
+}
+
+.mdv-mobile-drawer ul {
+  list-style: none;
+  margin: 0.85rem 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.mdv-mobile-drawer ul a {
+  display: block;
+  padding: 0.65rem 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--ig-fg);
+  border-radius: 0.5rem;
+}
+
+.mdv-mobile-drawer ul a[aria-current="page"],
+.mdv-mobile-drawer ul li.current-menu-item > a {
+  color: var(--ig-primary);
+  font-weight: 600;
+}
+
+@media (min-width: 1024px) {
+  .mdv-nav,
+  .mdv-header-actions {
+    display: flex;
+  }
+  .mdv-mobile-toggle,
+  .mdv-mobile-drawer {
+    display: none !important;
+  }
+}
+
+/* Footer */
+.mdv-site-footer {
+  background: var(--ig-navy);
+  color: var(--ig-navy-fg);
+  padding: 4rem 0 2rem;
+}
+
+.mdv-footer-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2.5rem;
+  padding-bottom: 3rem;
+  border-bottom: 1px solid oklch(100% 0 0 / 0.12);
+}
+
+@media (min-width: 768px) {
+  .mdv-footer-grid {
+    grid-template-columns: 1.7fr 1fr 1fr 1.15fr;
+    gap: 2.5rem;
+  }
+}
+
+.ig-footer-logo-card {
+  display: inline-block;
+  background: #ffffff;
+  border-radius: 1rem;
+  padding: 0.55rem 0.95rem;
+  margin-bottom: 1rem;
+}
+
+.mdv-footer-grid h3,
+.mdv-footer-grid h4 {
+  color: var(--ig-gold);
+  font-family: var(--ig-font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  margin: 0 0 1rem;
+}
+
+.mdv-footer-grid ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.mdv-footer-grid li {
+  font-size: 0.875rem;
+  color: oklch(97% 0.01 255 / 0.82);
+}
+
+.mdv-footer-grid li a {
+  transition: color 0.15s ease;
+}
+
+.mdv-footer-grid li a:hover {
+  color: #ffffff;
+}
+
+.ig-footer-contact-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
+.ig-footer-contact-item .ig-svg {
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+  opacity: 0.85;
+}
+
+.ig-subscribe-row {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 22rem;
+}
+
+.ig-subscribe-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.65rem 1rem;
+  border-radius: 9999px;
+  border: 1px solid oklch(100% 0 0 / 0.15);
+  background: #ffffff;
+  color: var(--ig-fg);
+  font-size: 0.85rem;
+}
+
+.mdv-footer-bottom {
+  padding-top: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.8rem;
+  color: oklch(97% 0.01 255 / 0.65);
+}
+
+.mdv-footer-bottom a:hover {
+  color: #ffffff;
+}
