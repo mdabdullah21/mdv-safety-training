@@ -1,7 +1,19 @@
 === I&G Training Academy / MDV Safety Training Pro (WordPress + Elementor Theme) ===
-Version: 1.3.0
+Version: 1.4.0
 
 CHANGELOG:
+1.4.0
+- Real Stripe checkout: Payment Element (card + Google Pay) is mounted and payment confirmed before a receipt is issued.
+- Booking details are read from the Stripe PaymentIntent; one payment can only ever create one booking (unique intent key).
+- Stripe webhook (payment_intent.succeeded) creates the booking even if the customer closes the tab.
+- Fiscal receipt numbers are generated under a database lock (no duplicates or gaps).
+- Session seats are validated and decremented; sold-out sessions are disabled.
+- Pre-recorded lessons and quiz are only available to customers who booked, assigned employees, and staff.
+- Lesson progress is tracked server-side (a lesson completes after ~80% of its duration); quiz requires login.
+- Currency setting (EUR/GBP/USD) applied to prices, receipts, emails and CSV.
+- Sandbox checkout (no Stripe key) is restricted to administrators / WP_DEBUG.
+- Rate limiting + honeypot on contact, subscribe and checkout endpoints; learner accounts no longer see the manager dashboard.
+
 1.3.0
 - Full visual & structural parity with the I&G Training Academy design across all pages (Home, Courses Catalogue, Single Course, For Businesses, About Us, Contact, How It Works, FAQs, Login/Register, and Legal pages).
 - 16 custom Elementor widgets under the "I&G Training Academy" category with editable text, media, and repeater controls.

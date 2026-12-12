@@ -21,90 +21,75 @@ function mdv_current_user_can_manage_business() {
 }
 
 add_action( 'rest_api_init', function() {
-	register_rest_route( 'mdv/v1', '/booking/intent', array(
-		'methods'             => 'POST',
-		'callback'            => 'mdv_rest_create_booking_intent',
-		'permission_callback' => '__return_true',
-	) );
-
-	register_rest_route( 'mdv/v1', '/booking/confirm', array(
-		'methods'             => 'POST',
-		'callback'            => 'mdv_rest_confirm_booking',
-		'permission_callback' => '__return_true',
-	) );
-
-	register_rest_route( 'mdv/v1', '/progress', array(
-		'methods'             => 'POST',
-		'callback'            => 'mdv_rest_update_progress',
-		'permission_callback' => '__return_true',
-	) );
-
-	register_rest_route( 'mdv/v1', '/quiz/submit', array(
-		'methods'             => 'POST',
-		'callback'            => 'mdv_rest_submit_quiz',
-		'permission_callback' => '__return_true',
-	) );
-
-	register_rest_route( 'mdv/v1', '/subscribe', array(
-		'methods'             => 'POST',
-		'callback'            => 'mdv_rest_subscribe',
-		'permission_callback' => '__return_true',
-	) );
-
-	register_rest_route( 'mdv/v1', '/contact', array(
-		'methods'             => 'POST',
-		'callback'            => 'mdv_rest_contact',
-		'permission_callback' => '__return_true',
-	) );
-
-	register_rest_route( 'mdv/v1', '/business/register', array(
-		'methods'             => 'POST',
-		'callback'            => 'mdv_rest_register_company',
-		'permission_callback' => '__return_true',
-	) );
-
-	register_rest_route( 'mdv/v1', '/auth/register', array(
-		'methods'             => 'POST',
-		'callback'            => 'mdv_rest_register_student',
-		'permission_callback' => '__return_true',
-	) );
-
-	register_rest_route( 'mdv/v1', '/business/employee', array(
-		'methods'             => 'POST',
-		'callback'            => 'mdv_rest_add_employee',
-		'permission_callback' => 'mdv_current_user_can_manage_business',
-	) );
-
-	register_rest_route( 'mdv/v1', '/business/assign', array(
-		'methods'             => 'POST',
-		'callback'            => 'mdv_rest_assign_course',
-		'permission_callback' => 'mdv_current_user_can_manage_business',
-	) );
-
-	register_rest_route( 'mdv/v1', '/ai-chat', array(
-		'methods'             => 'POST',
-		'callback'            => 'mdv_rest_ai_chat',
-		'permission_callback' => '__return_true',
-	) );
+	$routes = array(
+		'/booking/intent'    => array( 'mdv_rest_create_booking_intent', '__return_true' ),
+		'/booking/confirm'   => array( 'mdv_rest_confirm_booking', '__return_true' ),
+		'/progress'          => array( 'mdv_rest_update_progress', 'is_user_logged_in' ),
+		'/quiz/submit'       => array( 'mdv_rest_submit_quiz', 'is_user_logged_in' ),
+		'/subscribe'         => array( 'mdv_rest_subscribe', '__return_true' ),
+		'/contact'           => array( 'mdv_rest_contact', '__return_true' ),
+		'/business/register' => array( 'mdv_rest_register_company', '__return_true' ),
+		'/auth/register'     => array( 'mdv_rest_register_student', '__return_true' ),
+		'/business/employee' => array( 'mdv_rest_add_employee', 'mdv_current_user_can_manage_business' ),
+		'/business/assign'   => array( 'mdv_rest_assign_course', 'mdv_current_user_can_manage_business' ),
+		'/business/remove'   => array( 'mdv_rest_remove_employee', 'mdv_current_user_can_manage_business' ),
+		'/ai-chat'           => array( 'mdv_rest_ai_chat', '__return_true' ),
+	);
+	foreach ( $routes as $route => $cfg ) {
+		register_rest_route( 'mdv/v1', $route, array(
+			'methods'             => 'POST',
+			'callback'            => $cfg[0],
+			'permission_callback' => $cfg[1],
+		) );
+	}
 } );
 
-function mdv_rest_create_booking_intent( WP_REST_Request $req ) {
-	$course_id    = intval( $req->get_param( 'course_id' ) );
-	$participants = max( 1, min( 50, intval( $req->get_param( 'participants' ) ?: 1 ) ) );
-	$course       = get_post( $course_id );
+function mdv_get_valid_course( $course_id ) {
+	$course = get_post( intval( $course_id ) );
 	if ( ! $course || 'hs_course' !== $course->post_type || 'publish' !== $course->post_status ) {
-		return new WP_REST_Response( array( 'error' => 'Invalid course.' ), 400 );
+		return null;
+	}
+	return $course;
+}
+
+/**
+ * Step 1: validate the booking, create a Stripe PaymentIntent carrying all booking details.
+ */
+function mdv_rest_create_booking_intent( WP_REST_Request $req ) {
+	if ( ! mdv_rate_limit( 'intent', 20, 10 * MINUTE_IN_SECONDS ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'Too many attempts. Please try again shortly.', 'mdv-safety' ) ), 429 );
 	}
 
-	$unit_price = floatval( get_post_meta( $course_id, '_mdv_price', true ) ?: 95 );
-	$subtotal   = round( $unit_price * $participants, 2 );
-	$vat_rate   = floatval( get_option( 'mdv_vat_rate', 18 ) );
-	$vat        = round( $subtotal * ( $vat_rate / 100 ), 2 );
-	$total      = round( $subtotal + $vat, 2 );
+	$course_id      = intval( $req->get_param( 'course_id' ) );
+	$participants   = max( 1, min( 50, intval( $req->get_param( 'participants' ) ?: 1 ) ) );
+	$customer_name  = sanitize_text_field( (string) $req->get_param( 'customer_name' ) );
+	$customer_email = sanitize_email( (string) $req->get_param( 'customer_email' ) );
+	$session_label  = sanitize_text_field( (string) $req->get_param( 'session_label' ) );
+	$payment_method = in_array( $req->get_param( 'payment_method' ), array( 'stripe_card', 'google_pay' ), true ) ? $req->get_param( 'payment_method' ) : 'stripe_card';
 
-	$intent = mdv_create_stripe_payment_intent( intval( round( $total * 100 ) ), get_option( 'mdv_currency', 'eur' ), array(
-		'course_id'    => $course_id,
-		'participants' => $participants,
+	if ( ! mdv_get_valid_course( $course_id ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'Invalid course.', 'mdv-safety' ) ), 400 );
+	}
+	if ( empty( $customer_name ) || ! is_email( $customer_email ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'Valid name and email are required.', 'mdv-safety' ) ), 400 );
+	}
+	$session_ok = mdv_validate_session( $course_id, $session_label, $participants );
+	if ( is_wp_error( $session_ok ) ) {
+		return new WP_REST_Response( array( 'error' => $session_ok->get_error_message() ), 400 );
+	}
+	$totals = mdv_calculate_booking_totals( $course_id, $participants );
+	if ( is_wp_error( $totals ) ) {
+		return new WP_REST_Response( array( 'error' => $totals->get_error_message() ), 400 );
+	}
+
+	$intent = mdv_create_stripe_payment_intent( $totals['total_cents'], mdv_get_currency(), array(
+		'course_id'      => $course_id,
+		'participants'   => $participants,
+		'customer_name'  => $customer_name,
+		'customer_email' => $customer_email,
+		'session_label'  => $session_label,
+		'payment_method' => $payment_method,
+		'user_id'        => get_current_user_id(),
 	) );
 	if ( is_wp_error( $intent ) ) {
 		return new WP_REST_Response( array( 'error' => $intent->get_error_message() ), 400 );
@@ -115,157 +100,211 @@ function mdv_rest_create_booking_intent( WP_REST_Request $req ) {
 		'client_secret' => $intent['client_secret'],
 		'mode'          => $intent['mode'],
 		'participants'  => $participants,
-		'subtotal'      => $subtotal,
-		'vat'           => $vat,
-		'total'         => $total,
+		'subtotal'      => $totals['subtotal'],
+		'vat'           => $totals['vat'],
+		'total'         => $totals['total'],
 	) );
 }
 
+/**
+ * Step 2 (after stripe.confirmPayment succeeds in the browser): verify with Stripe
+ * and issue the fiscal receipt. Booking details come from the PaymentIntent metadata,
+ * never from the request, so they cannot be altered after payment.
+ */
 function mdv_rest_confirm_booking( WP_REST_Request $req ) {
-	global $wpdb;
-	$course_id      = intval( $req->get_param( 'course_id' ) );
-	$participants   = max( 1, min( 50, intval( $req->get_param( 'participants' ) ?: 1 ) ) );
-	$customer_name  = sanitize_text_field( (string) $req->get_param( 'customer_name' ) );
-	$customer_email = sanitize_email( (string) $req->get_param( 'customer_email' ) );
-	$session_label  = sanitize_text_field( (string) $req->get_param( 'session_label' ) );
-	$payment_method = sanitize_text_field( (string) $req->get_param( 'payment_method' ) ) ?: 'stripe_card';
-	$intent_id      = sanitize_text_field( (string) $req->get_param( 'intent_id' ) );
-
-	$course = get_post( $course_id );
-	if ( ! $course || 'hs_course' !== $course->post_type || 'publish' !== $course->post_status ) {
-		return new WP_REST_Response( array( 'error' => 'Invalid course selected.' ), 400 );
+	if ( ! mdv_rate_limit( 'confirm', 30, 10 * MINUTE_IN_SECONDS ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'Too many attempts. Please try again shortly.', 'mdv-safety' ) ), 429 );
 	}
 
+	$intent_id = sanitize_text_field( (string) $req->get_param( 'intent_id' ) );
+	$course_id = intval( $req->get_param( 'course_id' ) );
+	if ( ! mdv_get_valid_course( $course_id ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'Invalid course selected.', 'mdv-safety' ) ), 400 );
+	}
+
+	$sandbox = 0 === strpos( $intent_id, 'pi_demo_' );
+	if ( $sandbox ) {
+		// Sandbox (admin / WP_DEBUG only): details come from the request.
+		$meta = array(
+			'participants'   => $req->get_param( 'participants' ),
+			'customer_name'  => $req->get_param( 'customer_name' ),
+			'customer_email' => $req->get_param( 'customer_email' ),
+			'session_label'  => $req->get_param( 'session_label' ),
+			'payment_method' => $req->get_param( 'payment_method' ),
+			'user_id'        => get_current_user_id(),
+		);
+	}
+
+	if ( $sandbox ) {
+		$participants = max( 1, min( 50, intval( $meta['participants'] ) ) );
+	} else {
+		// Live: the participant count is read from the PaymentIntent itself, never from the request.
+		if ( ! preg_match( '/^pi_[A-Za-z0-9]+$/', $intent_id ) ) {
+			return new WP_REST_Response( array( 'error' => __( 'Invalid Stripe PaymentIntent ID.', 'mdv-safety' ) ), 400 );
+		}
+		$pre = mdv_stripe_request( 'GET', 'payment_intents/' . rawurlencode( $intent_id ) );
+		if ( is_wp_error( $pre ) ) {
+			return new WP_REST_Response( array( 'error' => $pre->get_error_message() ), 402 );
+		}
+		$participants = max( 1, min( 50, intval( $pre['metadata']['participants'] ?? 1 ) ) );
+	}
+	$totals       = mdv_calculate_booking_totals( $course_id, $participants );
+	if ( is_wp_error( $totals ) ) {
+		return new WP_REST_Response( array( 'error' => $totals->get_error_message() ), 400 );
+	}
+
+	$intent = mdv_verify_stripe_payment_intent( $intent_id, $totals['total_cents'], $course_id );
+	if ( is_wp_error( $intent ) ) {
+		return new WP_REST_Response( array( 'error' => $intent->get_error_message() ), 402 );
+	}
+	if ( ! $sandbox ) {
+		$meta = $intent['metadata'];
+	}
+
+	$customer_email = sanitize_email( (string) ( $meta['customer_email'] ?? '' ) );
+	$customer_name  = sanitize_text_field( (string) ( $meta['customer_name'] ?? '' ) );
 	if ( empty( $customer_name ) || ! is_email( $customer_email ) ) {
-		return new WP_REST_Response( array( 'error' => 'Valid name and email are required.' ), 400 );
+		return new WP_REST_Response( array( 'error' => __( 'Valid name and email are required.', 'mdv-safety' ) ), 400 );
 	}
 
-	$course_title  = get_the_title( $course_id ) ?: 'Safety Course';
-	$course_format = get_post_meta( $course_id, '_mdv_format', true ) ?: 'face_to_face';
-	$unit_price    = floatval( get_post_meta( $course_id, '_mdv_price', true ) ?: 95 );
-	$subtotal      = round( $unit_price * $participants, 2 );
-	$vat_rate      = floatval( get_option( 'mdv_vat_rate', 18 ) );
-	$vat           = round( $subtotal * ( $vat_rate / 100 ), 2 );
-	$total         = round( $subtotal + $vat, 2 );
-
-	$verified = mdv_verify_stripe_payment_intent( $intent_id, intval( round( $total * 100 ) ) );
-	if ( is_wp_error( $verified ) ) {
-		return new WP_REST_Response( array( 'error' => $verified->get_error_message() ), 402 );
+	$booking = mdv_finalize_booking( array(
+		'intent_id'      => $intent_id,
+		'course_id'      => $course_id,
+		'participants'   => $participants,
+		'session_label'  => sanitize_text_field( (string) ( $meta['session_label'] ?? '' ) ),
+		'user_id'        => intval( $meta['user_id'] ?? 0 ),
+		'customer_name'  => $customer_name,
+		'customer_email' => $customer_email,
+		'payment_method' => in_array( $meta['payment_method'] ?? '', array( 'stripe_card', 'google_pay' ), true ) ? $meta['payment_method'] : 'stripe_card',
+		'subtotal'       => $totals['subtotal'],
+		'vat'            => $totals['vat'],
+		'total'          => $totals['total'],
+	) );
+	if ( is_wp_error( $booking ) ) {
+		return new WP_REST_Response( array( 'error' => $booking->get_error_message() ), 500 );
 	}
-	if ( true !== $verified ) {
-		return new WP_REST_Response( array( 'error' => 'Payment verification failed.' ), 402 );
-	}
-
-	$receipt_no  = mdv_generate_receipt_number();
-	$access_link = 'pre_recorded' === $course_format ? get_permalink( $course_id ) : ( get_post_meta( $course_id, '_mdv_meeting_url', true ) ?: get_permalink( $course_id ) );
-
-	$wpdb->insert(
-		$wpdb->prefix . 'mdv_bookings',
-		array(
-			'receipt_number'   => $receipt_no,
-			'course_id'        => $course_id,
-			'course_title'     => $course_title,
-			'course_format'    => $course_format,
-			'session_label'    => $session_label,
-			'participants'     => $participants,
-			'user_id'          => get_current_user_id(),
-			'customer_name'    => $customer_name,
-			'customer_email'   => $customer_email,
-			'payment_method'   => $payment_method,
-			'stripe_intent_id' => $intent_id,
-			'subtotal'         => $subtotal,
-			'vat_amount'       => $vat,
-			'total_amount'     => $total,
-			'status'           => 'paid',
-			'access_link'      => $access_link,
-		)
-	);
-
-	$subject = sprintf( __( 'Fiscal Receipt %s & Course Booking Confirmed', 'mdv-safety' ), $receipt_no );
-	$message = sprintf(
-		"Dear %s,\n\nThank you for booking %s (%d participant(s)).\nSession: %s\nFiscal Receipt: %s\nSubtotal: EUR %.2f\nVAT: EUR %.2f\nTotal Paid: EUR %.2f\n\nCourse / Session Link:\n%s\n\nRegards,\n%s",
-		$customer_name,
-		$course_title,
-		$participants,
-		$session_label,
-		$receipt_no,
-		$subtotal,
-		$vat,
-		$total,
-		$access_link,
-		get_option( 'mdv_company_legal_name', 'I&G Training Academy' )
-	);
-	wp_mail( $customer_email, $subject, $message );
 
 	return rest_ensure_response( array(
-		'success'        => true,
-		'receipt_number' => $receipt_no,
-		'course_title'   => $course_title,
-		'session_label'  => $session_label,
-		'participants'   => $participants,
-		'subtotal'       => $subtotal,
-		'vat'            => $vat,
-		'total'          => $total,
-		'access_link'    => esc_url_raw( $access_link ),
-		'company_name'   => get_option( 'mdv_company_legal_name', 'I&G Training Academy' ),
-		'company_vat'    => get_option( 'mdv_company_vat', 'MT-28491022' ),
-		'date'           => current_time( 'Y-m-d H:i' ),
+		'success'         => true,
+		'receipt_number'  => $booking['receipt_number'],
+		'course_title'    => $booking['course_title'],
+		'session_label'   => $booking['session_label'],
+		'participants'    => intval( $booking['participants'] ),
+		'subtotal'        => floatval( $booking['subtotal'] ),
+		'vat'             => floatval( $booking['vat_amount'] ),
+		'total'           => floatval( $booking['total_amount'] ),
+		'currency_symbol' => mdv_currency_symbol(),
+		'access_link'     => esc_url_raw( $booking['access_link'] ),
+		'company_name'    => get_option( 'mdv_company_legal_name', 'I&G Training Academy' ),
+		'company_vat'     => get_option( 'mdv_company_vat', '' ),
+		'date'            => mysql2date( 'Y-m-d H:i', $booking['created_at'] ?? current_time( 'mysql' ) ),
 	) );
 }
 
+/**
+ * Lesson progress is tracked server-side. The browser reports "start" when a lesson
+ * video begins and "complete" when it ends; a lesson only counts once at least 80%
+ * of its configured duration has passed since it was started.
+ */
 function mdv_rest_update_progress( WP_REST_Request $req ) {
 	$course_id = intval( $req->get_param( 'course_id' ) );
-	$lessons   = get_post_meta( $course_id, '_mdv_lessons', true ) ?: array();
-	if ( empty( $lessons ) ) {
-		return new WP_REST_Response( array( 'error' => 'Course has no modules.' ), 400 );
+	$lesson_id = sanitize_text_field( (string) $req->get_param( 'lesson_id' ) );
+	$event     = 'start' === $req->get_param( 'event' ) ? 'start' : 'complete';
+	$user_id   = get_current_user_id();
+
+	if ( ! mdv_get_valid_course( $course_id ) || ! mdv_user_has_course_access( $course_id, $user_id ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'You do not have access to this course.', 'mdv-safety' ) ), 403 );
 	}
 
-	$valid_ids = array_map( function( $l ) { return (string) ( $l['id'] ?? '' ); }, $lessons );
-	$completed = $req->get_param( 'completed_lessons' );
-	$completed = is_array( $completed ) ? array_values( array_unique( array_intersect( array_map( 'sanitize_text_field', $completed ), $valid_ids ) ) ) : array();
-	$total     = max( 1, count( $lessons ) );
-	$percent   = min( 100, intval( round( ( count( $completed ) / $total ) * 100 ) ) );
-
-	$user_id = get_current_user_id();
-	if ( $user_id ) {
-		global $wpdb;
-		$table    = $wpdb->prefix . 'mdv_progress';
-		$existing = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE user_id = %d AND course_id = %d", $user_id, $course_id ) );
-		$data     = array(
-			'user_id'           => $user_id,
-			'course_id'         => $course_id,
-			'completed_lessons' => wp_json_encode( $completed ),
-			'progress_percent'  => $percent,
-		);
-		if ( $existing ) {
-			$wpdb->update( $table, $data, array( 'id' => $existing ) );
-		} else {
-			$wpdb->insert( $table, $data );
+	$lessons = get_post_meta( $course_id, '_mdv_lessons', true ) ?: array();
+	$lesson  = null;
+	foreach ( $lessons as $l ) {
+		if ( (string) ( $l['id'] ?? '' ) === $lesson_id ) {
+			$lesson = $l;
+			break;
 		}
+	}
+	if ( ! $lesson ) {
+		return new WP_REST_Response( array( 'error' => __( 'Unknown lesson.', 'mdv-safety' ) ), 400 );
+	}
+
+	$starts   = get_user_meta( $user_id, 'mdv_lesson_starts', true );
+	$starts   = is_array( $starts ) ? $starts : array();
+	$start_key = $course_id . ':' . $lesson_id;
+
+	global $wpdb;
+	$table     = $wpdb->prefix . 'mdv_progress';
+	$row       = $wpdb->get_row( $wpdb->prepare( "SELECT id, completed_lessons FROM $table WHERE user_id = %d AND course_id = %d", $user_id, $course_id ), ARRAY_A );
+	$completed = $row ? ( json_decode( (string) $row['completed_lessons'], true ) ?: array() ) : array();
+	$valid_ids = array_map( function( $l ) { return (string) ( $l['id'] ?? '' ); }, $lessons );
+
+	if ( 'start' === $event ) {
+		if ( empty( $starts[ $start_key ] ) ) {
+			$starts[ $start_key ] = time();
+			update_user_meta( $user_id, 'mdv_lesson_starts', $starts );
+		}
+	} elseif ( ! in_array( $lesson_id, $completed, true ) ) {
+		$required = intval( mdv_parse_duration_seconds( $lesson['duration'] ?? '' ) * 0.8 );
+		if ( user_can( $user_id, 'edit_post', $course_id ) ) {
+			$required = 0; // Staff can test the flow without watching every video.
+		}
+		$started  = intval( $starts[ $start_key ] ?? 0 );
+		if ( ! $started ) {
+			return new WP_REST_Response( array( 'error' => __( 'Please watch the lesson video first.', 'mdv-safety' ) ), 400 );
+		}
+		$elapsed = time() - $started;
+		if ( $elapsed < $required ) {
+			return new WP_REST_Response( array(
+				/* translators: %d: minutes remaining */
+				'error' => sprintf( __( 'Please keep watching — about %d more minute(s) of this lesson remaining.', 'mdv-safety' ), max( 1, (int) ceil( ( $required - $elapsed ) / 60 ) ) ),
+			), 400 );
+		}
+		$completed[] = $lesson_id;
+	}
+
+	$completed = array_values( array_unique( array_intersect( $completed, $valid_ids ) ) );
+	$percent   = min( 100, intval( round( ( count( $completed ) / max( 1, count( $lessons ) ) ) * 100 ) ) );
+	$data      = array(
+		'user_id'           => $user_id,
+		'course_id'         => $course_id,
+		'completed_lessons' => wp_json_encode( $completed ),
+		'progress_percent'  => $percent,
+	);
+	if ( $row ) {
+		$wpdb->update( $table, $data, array( 'id' => $row['id'] ) );
+	} else {
+		$wpdb->insert( $table, $data );
 	}
 
 	return rest_ensure_response( array(
-		'progress_percent' => $percent,
-		'quiz_unlocked'    => $percent >= 100,
+		'progress_percent'  => $percent,
+		'completed_lessons' => $completed,
+		'quiz_unlocked'     => $percent >= 100,
 	) );
 }
 
 function mdv_rest_submit_quiz( WP_REST_Request $req ) {
 	$course_id = intval( $req->get_param( 'course_id' ) );
-	$answers   = $req->get_param( 'answers' );
-	$quiz      = get_post_meta( $course_id, '_mdv_quiz', true ) ?: array();
-	if ( empty( $quiz ) ) {
-		return new WP_REST_Response( array( 'error' => 'No quiz configured for this course.' ), 400 );
+	$answers   = (array) $req->get_param( 'answers' );
+	$user_id   = get_current_user_id();
+
+	if ( ! mdv_get_valid_course( $course_id ) || ! mdv_user_has_course_access( $course_id, $user_id ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'You do not have access to this course.', 'mdv-safety' ) ), 403 );
+	}
+	if ( ! mdv_rate_limit( 'quiz_' . $user_id . '_' . $course_id, 10, HOUR_IN_SECONDS ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'Too many attempts. Please review the modules and try again later.', 'mdv-safety' ) ), 429 );
 	}
 
-	$user_id = get_current_user_id();
-	if ( $user_id ) {
-		global $wpdb;
-		$table    = $wpdb->prefix . 'mdv_progress';
-		$progress = $wpdb->get_row( $wpdb->prepare( "SELECT id, progress_percent FROM $table WHERE user_id = %d AND course_id = %d", $user_id, $course_id ), ARRAY_A );
-		if ( ! $progress || intval( $progress['progress_percent'] ) < 100 ) {
-			return new WP_REST_Response( array( 'error' => 'Complete all video modules before submitting the quiz.' ), 403 );
-		}
+	$quiz = get_post_meta( $course_id, '_mdv_quiz', true ) ?: array();
+	if ( empty( $quiz ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'No quiz configured for this course.', 'mdv-safety' ) ), 400 );
+	}
+
+	global $wpdb;
+	$table    = $wpdb->prefix . 'mdv_progress';
+	$progress = $wpdb->get_row( $wpdb->prepare( "SELECT id, progress_percent, quiz_passed, certificate_code FROM $table WHERE user_id = %d AND course_id = %d", $user_id, $course_id ), ARRAY_A );
+	if ( ! $progress || intval( $progress['progress_percent'] ) < 100 ) {
+		return new WP_REST_Response( array( 'error' => __( 'Complete all video modules before submitting the quiz.', 'mdv-safety' ) ), 403 );
 	}
 
 	$correct_count = 0;
@@ -274,27 +313,20 @@ function mdv_rest_submit_quiz( WP_REST_Request $req ) {
 			$correct_count++;
 		}
 	}
-	$total  = max( 1, count( $quiz ) );
-	$score  = intval( round( ( $correct_count / $total ) * 100 ) );
+	$score  = intval( round( ( $correct_count / max( 1, count( $quiz ) ) ) * 100 ) );
 	$passed = $score >= 70 ? 1 : 0;
-	$cert   = $passed ? 'CERT-' . strtoupper( substr( wp_hash( $course_id . '-' . $user_id . '-' . time() ), 0, 8 ) ) : '';
 
-	if ( $user_id ) {
-		global $wpdb;
-		$table = $wpdb->prefix . 'mdv_progress';
-		$wpdb->update(
-			$table,
-			array(
-				'quiz_score'       => $score,
-				'quiz_passed'      => $passed,
-				'certificate_code' => $cert,
-			),
-			array(
-				'user_id'   => $user_id,
-				'course_id' => $course_id,
-			)
-		);
+	// Keep an already-issued certificate; never downgrade a pass.
+	if ( intval( $progress['quiz_passed'] ) ) {
+		return rest_ensure_response( array( 'score' => $score, 'passed' => true, 'certificate_code' => $progress['certificate_code'] ) );
 	}
+
+	$cert = $passed ? 'CERT-' . strtoupper( substr( wp_hash( $course_id . '-' . $user_id . '-' . microtime() ), 0, 10 ) ) : '';
+	$wpdb->update(
+		$table,
+		array( 'quiz_score' => $score, 'quiz_passed' => $passed, 'certificate_code' => $cert ),
+		array( 'id' => $progress['id'] )
+	);
 
 	return rest_ensure_response( array(
 		'score'            => $score,
@@ -304,21 +336,33 @@ function mdv_rest_submit_quiz( WP_REST_Request $req ) {
 }
 
 function mdv_rest_subscribe( WP_REST_Request $req ) {
+	if ( ! mdv_rate_limit( 'subscribe', 5, HOUR_IN_SECONDS ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'Too many attempts. Please try again later.', 'mdv-safety' ) ), 429 );
+	}
 	global $wpdb;
 	$email = sanitize_email( (string) $req->get_param( 'email' ) );
 	if ( ! is_email( $email ) ) {
-		return new WP_REST_Response( array( 'error' => 'Please enter a valid email address.' ), 400 );
+		return new WP_REST_Response( array( 'error' => __( 'Please enter a valid email address.', 'mdv-safety' ) ), 400 );
 	}
-	$wpdb->replace( $wpdb->prefix . 'mdv_subscribers', array( 'email' => $email ) );
+	$table = $wpdb->prefix . 'mdv_subscribers';
+	$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO $table (email) VALUES (%s)", $email ) );
 	return rest_ensure_response( array( 'success' => true, 'message' => __( 'Subscribed to live course updates.', 'mdv-safety' ) ) );
 }
 
 function mdv_rest_contact( WP_REST_Request $req ) {
+	// Honeypot: real users never fill the hidden "website" field.
+	if ( '' !== (string) $req->get_param( 'website' ) ) {
+		return rest_ensure_response( array( 'success' => true, 'message' => __( "Thanks! We've received your enquiry.", 'mdv-safety' ) ) );
+	}
+	if ( ! mdv_rate_limit( 'contact', 5, HOUR_IN_SECONDS ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'Too many messages. Please try again later or contact us on WhatsApp.', 'mdv-safety' ) ), 429 );
+	}
+
 	$name    = sanitize_text_field( (string) $req->get_param( 'name' ) );
 	$email   = sanitize_email( (string) $req->get_param( 'email' ) );
 	$phone   = sanitize_text_field( (string) $req->get_param( 'phone' ) );
 	$type    = sanitize_text_field( (string) $req->get_param( 'enquiry_type' ) );
-	$message = sanitize_textarea_field( (string) $req->get_param( 'message' ) );
+	$message = mb_substr( sanitize_textarea_field( (string) $req->get_param( 'message' ) ), 0, 5000 );
 
 	if ( empty( $name ) || ! is_email( $email ) || empty( $message ) ) {
 		return new WP_REST_Response( array( 'error' => __( 'Please fill in your name, valid email, and message.', 'mdv-safety' ) ), 400 );
@@ -327,7 +371,8 @@ function mdv_rest_contact( WP_REST_Request $req ) {
 	$to      = get_option( 'admin_email' );
 	$subject = sprintf( '[I&G Enquiry] %s — %s', $type ?: 'General', $name );
 	$body    = "Name: $name\nEmail: $email\nPhone: $phone\nType: $type\n\nMessage:\n$message\n";
-	wp_mail( $to, $subject, $body, array( 'Reply-To: ' . $name . ' <' . $email . '>' ) );
+	$safe_nm = str_replace( array( '"', '<', '>' ), '', $name );
+	wp_mail( $to, $subject, $body, array( 'Reply-To: "' . $safe_nm . '" <' . $email . '>' ) );
 
 	return rest_ensure_response( array(
 		'success' => true,
@@ -336,11 +381,9 @@ function mdv_rest_contact( WP_REST_Request $req ) {
 }
 
 function mdv_rest_register_company( WP_REST_Request $req ) {
-	$ip_key = 'mdv_reg_' . md5( $_SERVER['REMOTE_ADDR'] ?? 'unknown' );
-	if ( intval( get_transient( $ip_key ) ) >= 5 ) {
-		return new WP_REST_Response( array( 'error' => 'Too many registration attempts. Please try again later.' ), 429 );
+	if ( ! mdv_rate_limit( 'reg', 5, 15 * MINUTE_IN_SECONDS ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'Too many registration attempts. Please try again later.', 'mdv-safety' ) ), 429 );
 	}
-	set_transient( $ip_key, intval( get_transient( $ip_key ) ) + 1, 15 * MINUTE_IN_SECONDS );
 
 	$company = sanitize_text_field( (string) $req->get_param( 'company_name' ) );
 	$name    = sanitize_text_field( (string) $req->get_param( 'manager_name' ) );
@@ -348,10 +391,10 @@ function mdv_rest_register_company( WP_REST_Request $req ) {
 	$pass    = (string) $req->get_param( 'password' );
 
 	if ( empty( $company ) || empty( $name ) || ! is_email( $email ) || strlen( $pass ) < 8 ) {
-		return new WP_REST_Response( array( 'error' => 'Company name, manager name, valid email, and a password of at least 8 characters are required.' ), 400 );
+		return new WP_REST_Response( array( 'error' => __( 'Company name, manager name, valid email, and a password of at least 8 characters are required.', 'mdv-safety' ) ), 400 );
 	}
-	if ( email_exists( $email ) ) {
-		return new WP_REST_Response( array( 'error' => 'An account with this email already exists.' ), 400 );
+	if ( email_exists( $email ) || username_exists( $email ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'An account with this email already exists.', 'mdv-safety' ) ), 400 );
 	}
 	$user_id = wp_create_user( $email, $pass, $email );
 	if ( is_wp_error( $user_id ) ) {
@@ -360,27 +403,28 @@ function mdv_rest_register_company( WP_REST_Request $req ) {
 	wp_update_user( array( 'ID' => $user_id, 'display_name' => $name, 'role' => 'mdv_business_manager' ) );
 	update_user_meta( $user_id, 'mdv_company_name', $company );
 
+	// Let the academy know a new company signed up.
+	wp_mail( get_option( 'admin_email' ), sprintf( '[I&G] New business account: %s', $company ), "Company: $company\nManager: $name\nEmail: $email\n" );
+
 	wp_set_current_user( $user_id );
 	wp_set_auth_cookie( $user_id );
 	return rest_ensure_response( array( 'success' => true ) );
 }
 
 function mdv_rest_register_student( WP_REST_Request $req ) {
-	$ip_key = 'mdv_sreg_' . md5( $_SERVER['REMOTE_ADDR'] ?? 'unknown' );
-	if ( intval( get_transient( $ip_key ) ) >= 5 ) {
-		return new WP_REST_Response( array( 'error' => 'Too many registration attempts. Please try again later.' ), 429 );
+	if ( ! mdv_rate_limit( 'sreg', 5, 15 * MINUTE_IN_SECONDS ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'Too many registration attempts. Please try again later.', 'mdv-safety' ) ), 429 );
 	}
-	set_transient( $ip_key, intval( get_transient( $ip_key ) ) + 1, 15 * MINUTE_IN_SECONDS );
 
 	$name  = sanitize_text_field( (string) $req->get_param( 'name' ) );
 	$email = sanitize_email( (string) $req->get_param( 'email' ) );
 	$pass  = (string) $req->get_param( 'password' );
 
 	if ( empty( $name ) || ! is_email( $email ) || strlen( $pass ) < 8 ) {
-		return new WP_REST_Response( array( 'error' => 'Full name, valid email, and password of at least 8 characters are required.' ), 400 );
+		return new WP_REST_Response( array( 'error' => __( 'Full name, valid email, and password of at least 8 characters are required.', 'mdv-safety' ) ), 400 );
 	}
-	if ( email_exists( $email ) ) {
-		return new WP_REST_Response( array( 'error' => 'An account with this email already exists.' ), 400 );
+	if ( email_exists( $email ) || username_exists( $email ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'An account with this email already exists.', 'mdv-safety' ) ), 400 );
 	}
 
 	$user_id = wp_create_user( $email, $pass, $email );
@@ -401,12 +445,12 @@ function mdv_rest_add_employee( WP_REST_Request $req ) {
 	$dept       = sanitize_text_field( (string) $req->get_param( 'department' ) );
 
 	if ( empty( $name ) || ! is_email( $email ) ) {
-		return new WP_REST_Response( array( 'error' => 'Valid employee name and email are required.' ), 400 );
+		return new WP_REST_Response( array( 'error' => __( 'Valid employee name and email are required.', 'mdv-safety' ) ), 400 );
 	}
-	if ( email_exists( $email ) ) {
-		return new WP_REST_Response( array( 'error' => 'Employee email already registered.' ), 400 );
+	if ( email_exists( $email ) || username_exists( $email ) ) {
+		return new WP_REST_Response( array( 'error' => __( 'Employee email already registered.', 'mdv-safety' ) ), 400 );
 	}
-	$emp_id = wp_create_user( $email, wp_generate_password( 16, true ), $email );
+	$emp_id = wp_create_user( $email, wp_generate_password( 24, true ), $email );
 	if ( is_wp_error( $emp_id ) ) {
 		return new WP_REST_Response( array( 'error' => $emp_id->get_error_message() ), 400 );
 	}
@@ -423,23 +467,30 @@ function mdv_rest_assign_course( WP_REST_Request $req ) {
 	$employee_id = intval( $req->get_param( 'employee_id' ) );
 	$course_id   = intval( $req->get_param( 'course_id' ) );
 	$employee    = get_user_by( 'id', $employee_id );
-	$course      = get_post( $course_id );
+	$course      = mdv_get_valid_course( $course_id );
 
-	if ( ! $employee || ! $course || 'hs_course' !== $course->post_type ) {
-		return new WP_REST_Response( array( 'error' => 'Invalid employee or course.' ), 400 );
+	if ( ! $employee || ! $course ) {
+		return new WP_REST_Response( array( 'error' => __( 'Invalid employee or course.', 'mdv-safety' ) ), 400 );
 	}
-
 	if ( ! current_user_can( 'manage_options' ) && intval( get_user_meta( $employee_id, 'mdv_manager_id', true ) ) !== get_current_user_id() ) {
-		return new WP_REST_Response( array( 'error' => 'You do not manage this employee.' ), 403 );
+		return new WP_REST_Response( array( 'error' => __( 'You do not manage this employee.', 'mdv-safety' ) ), 403 );
 	}
 
 	$assigned = get_user_meta( $employee_id, 'mdv_assigned_courses', true );
-	$assigned = is_array( $assigned ) ? $assigned : array();
+	$assigned = is_array( $assigned ) ? array_map( 'intval', $assigned ) : array();
 	if ( ! in_array( $course_id, $assigned, true ) ) {
 		$assigned[] = $course_id;
 	}
 	update_user_meta( $employee_id, 'mdv_assigned_courses', $assigned );
 	update_user_meta( $employee_id, 'mdv_assigned_course_id', $course_id );
+
+	$due_date = sanitize_text_field( (string) $req->get_param( 'due_date' ) );
+	if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $due_date ) ) {
+		$due = get_user_meta( $employee_id, 'mdv_course_due', true );
+		$due = is_array( $due ) ? $due : array();
+		$due[ $course_id ] = $due_date;
+		update_user_meta( $employee_id, 'mdv_course_due', $due );
+	}
 
 	$subject = sprintf( __( 'New Training Assigned: %s', 'mdv-safety' ), $course->post_title );
 	$body    = sprintf(
@@ -454,11 +505,9 @@ function mdv_rest_assign_course( WP_REST_Request $req ) {
 }
 
 function mdv_rest_ai_chat( WP_REST_Request $req ) {
-	$ip_key = 'mdv_ai_' . md5( $_SERVER['REMOTE_ADDR'] ?? 'unknown' );
-	if ( intval( get_transient( $ip_key ) ) >= 20 ) {
+	if ( ! mdv_rate_limit( 'ai', 20, 10 * MINUTE_IN_SECONDS ) ) {
 		return new WP_REST_Response( array( 'reply' => __( 'Rate limit reached. Please contact us via WhatsApp or try again shortly.', 'mdv-safety' ) ), 429 );
 	}
-	set_transient( $ip_key, intval( get_transient( $ip_key ) ) + 1, 10 * MINUTE_IN_SECONDS );
 
 	$question = mb_substr( sanitize_text_field( (string) $req->get_param( 'message' ) ), 0, 400 );
 	if ( empty( $question ) ) {
@@ -475,9 +524,9 @@ function mdv_rest_ai_chat( WP_REST_Request $req ) {
 	if ( ! empty( $api_key ) ) {
 		$prompt   = "You are the I&G Training Academy Course Advisor. Answer concisely using these courses: " . implode( '; ', $kb ) . ". FAQ: Stripe card and Google Pay accepted, VAT fiscal receipts issued automatically, Business Managers can add employees and track quizzes. User question: " . $question;
 		$response = wp_remote_post(
-			'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' . rawurlencode( $api_key ),
+			'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
 			array(
-				'headers' => array( 'Content-Type' => 'application/json' ),
+				'headers' => array( 'Content-Type' => 'application/json', 'x-goog-api-key' => $api_key ),
 				'body'    => wp_json_encode( array( 'contents' => array( array( 'parts' => array( array( 'text' => $prompt ) ) ) ) ) ),
 				'timeout' => 15,
 			)
@@ -504,4 +553,21 @@ function mdv_rest_ai_chat( WP_REST_Request $req ) {
 	}
 
 	return rest_ensure_response( array( 'reply' => $reply ) );
+}
+
+/**
+ * Remove an employee from the manager's company. The WordPress account and
+ * training history are kept (certificates stay valid); only the link is removed.
+ */
+function mdv_rest_remove_employee( WP_REST_Request $req ) {
+	$employee_id = intval( $req->get_param( 'employee_id' ) );
+	$employee    = get_user_by( 'id', $employee_id );
+	if ( ! $employee ) {
+		return new WP_REST_Response( array( 'error' => __( 'Invalid employee.', 'mdv-safety' ) ), 400 );
+	}
+	if ( ! current_user_can( 'manage_options' ) && intval( get_user_meta( $employee_id, 'mdv_manager_id', true ) ) !== get_current_user_id() ) {
+		return new WP_REST_Response( array( 'error' => __( 'You do not manage this employee.', 'mdv-safety' ) ), 403 );
+	}
+	delete_user_meta( $employee_id, 'mdv_manager_id' );
+	return rest_ensure_response( array( 'success' => true ) );
 }

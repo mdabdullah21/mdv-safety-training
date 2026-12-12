@@ -20,7 +20,7 @@ if ( function_exists( 'elementor_theme_do_location' ) && elementor_theme_do_loca
 			<div class="mdv-footer-grid">
 				<div>
 					<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="ig-footer-logo-card" aria-label="<?php esc_attr_e( 'I&G Training Academy', 'mdv-safety' ); ?>">
-						<?php echo mdv_brand_logo_svg( 52 ); ?>
+						<?php echo mdv_brand_logo_svg( 64 ); ?>
 					</a>
 					<p style="font-size:0.875rem;line-height:1.6;color:oklch(97% 0.01 255 / 0.8);max-width:21rem;margin:0 0 1.25rem;">
 						<?php esc_html_e( 'Professional Health & Safety training for individuals and businesses — face-to-face, live online and on demand.', 'mdv-safety' ); ?>
@@ -52,9 +52,9 @@ if ( function_exists( 'elementor_theme_do_location' ) && elementor_theme_do_loca
 					<h3><?php esc_html_e( 'Account', 'mdv-safety' ); ?></h3>
 					<ul>
 						<li><a href="<?php echo esc_url( home_url( '/login/' ) ); ?>"><?php esc_html_e( 'Login / Register', 'mdv-safety' ); ?></a></li>
-						<li><a href="<?php echo esc_url( home_url( '/course-player/' ) ); ?>"><?php esc_html_e( 'Student dashboard', 'mdv-safety' ); ?></a></li>
+						<li><a href="<?php echo esc_url( home_url( '/dashboard/' ) ); ?>"><?php esc_html_e( 'Student dashboard', 'mdv-safety' ); ?></a></li>
 						<li><a href="<?php echo esc_url( home_url( '/business-portal/' ) ); ?>"><?php esc_html_e( 'Business portal', 'mdv-safety' ); ?></a></li>
-						<li><a href="<?php echo esc_url( admin_url( 'admin.php?page=mdv-safety-platform' ) ); ?>"><?php esc_html_e( 'Admin', 'mdv-safety' ); ?></a></li>
+						<li><a href="<?php echo esc_url( home_url( '/admin-dashboard/' ) ); ?>"><?php esc_html_e( 'Admin', 'mdv-safety' ); ?></a></li>
 					</ul>
 				</div>
 

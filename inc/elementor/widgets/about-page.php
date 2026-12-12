@@ -17,12 +17,12 @@ class MDV_Elementor_About_Page extends \Elementor\Widget_Base {
 		$this->start_controls_section( 'story_sec', array( 'label' => __( 'Our Story', 'mdv-safety' ), 'tab' => \Elementor\Controls_Manager::TAB_CONTENT ) );
 		$this->add_control( 'story_kicker', array( 'label' => 'Kicker', 'type' => \Elementor\Controls_Manager::TEXT, 'default' => 'OUR STORY' ) );
 		$this->add_control( 'story_title', array( 'label' => 'Title', 'type' => \Elementor\Controls_Manager::TEXT, 'default' => 'I&G Academy – Initiative to Grow' ) );
-		$this->add_control( 'story_image', array( 'label' => 'Story Photo', 'type' => \Elementor\Controls_Manager::MEDIA, 'default' => array( 'url' => MDV_THEME_URI . '/assets/images/course_fire_marshal.jpg' ) ) );
+		$this->add_control( 'story_image', array( 'label' => 'Story Photo', 'type' => \Elementor\Controls_Manager::MEDIA, 'default' => array( 'url' => MDV_THEME_URI . '/assets/images/ig_fire_safety.jpg' ) ) );
 		$this->add_control( 'story_body', array(
 			'label'   => 'Story Paragraphs (one per line)',
 			'type'    => \Elementor\Controls_Manager::TEXTAREA,
 			'rows'    => 6,
-			'default' => "I&G Academy – Initiative to Grow was founded by Ismay Gambin and Greta Bondin, two professionals who share a passion for learning, personal development and empowering others.\nWith over 30 years of professional experience each, Ismay and Greta bring together extensive knowledge and expertise in leadership, management, occupational health and safety, education, human resources and business administration.\nOur mission is simple: to inspire people to take the initiative, embrace opportunities and grow with confidence.",
+			'default' => "I&G Academy – Initiative to Grow was founded by Ismay Gambin and Greta Bondin, two professionals who share a passion for learning, personal development and empowering others.\nWith over 30 years of professional experience each, Ismay and Greta bring together extensive knowledge and expertise in leadership, management, occupational health and safety, education, human resources and business administration.\nCombining their diverse backgrounds, qualifications and practical experience, they created I&G Academy with a shared vision: to make learning accessible, engaging and meaningful, providing individuals and organisations with opportunities to develop skills, build confidence and reach their full potential.\nAt I&G Academy, we believe that growth begins with initiative and that learning is a lifelong journey. We are committed to creating a welcoming and professional learning environment where knowledge is shared, potential is nurtured and personal and professional development is encouraged.\nOur mission is simple: to inspire people to take the initiative, embrace opportunities and grow with confidence.",
 		) );
 		$this->add_control( 'story_tagline', array( 'label' => 'Tagline', 'type' => \Elementor\Controls_Manager::TEXT, 'default' => 'Take the Initiative. Embrace Growth.' ) );
 		$this->add_control( 'story_cta_text', array( 'label' => 'Button Text', 'type' => \Elementor\Controls_Manager::TEXT, 'default' => 'Explore courses' ) );
@@ -35,7 +35,7 @@ class MDV_Elementor_About_Page extends \Elementor\Widget_Base {
 			'label'   => 'Mission Paragraphs (one per line)',
 			'type'    => \Elementor\Controls_Manager::TEXTAREA,
 			'rows'    => 6,
-			'default' => "Our mission is to empower adults to take initiative in their personal and professional development by providing accessible, relevant and high-quality training that enhances their knowledge, skills, confidence and career opportunities.\nThrough practical learning, professional guidance and a learner-centred approach, we strive to understand and respond to the needs of individuals, employers and the wider community.\nWe aim to build lasting relationships based on trust, integrity, effective communication and customer satisfaction, while continuously improving our services and maintaining high professional standards.",
+			'default' => "Our mission is to empower adults to take initiative in their personal and professional development by providing accessible, relevant and high-quality training that enhances their knowledge, skills, confidence and career opportunities.\nThrough practical learning, professional guidance and a learner-centred approach, we strive to understand and respond to the needs of individuals, employers and the wider community. We are committed to delivering valuable training solutions that address real workplace and professional challenges, support career progression and contribute to developing a competent, adaptable and safety-conscious workforce.\nWe aim to build lasting relationships based on trust, integrity, effective communication and customer satisfaction, while continuously improving our services and maintaining high professional standards.",
 		) );
 		$this->end_controls_section();
 
@@ -59,14 +59,14 @@ class MDV_Elementor_About_Page extends \Elementor\Widget_Base {
 					'initials' => 'IG',
 					'name'     => 'Ismay Gambin, MBA',
 					'role'     => 'Founder | I&G Academy – Initiative to Grow',
-					'bio'      => "With over 30 years of experience in leadership, management, occupational health and safety, and education, Ismay Gambin is passionate about empowering people through knowledge and lifelong learning.\nHolding an MBA and qualifications in occupational health and safety, workplace psychology and industrial relations, she combines extensive practical experience with a people-focused approach to professional development.",
-					'quote'    => '"Take the Initiative. Embrace Growth."',
+					'bio'      => "With over 30 years of experience in leadership, management, occupational health and safety, and education, Ismay Gambin is passionate about empowering people through knowledge and lifelong learning.\nHolding an MBA and qualifications in occupational health and safety, workplace psychology and industrial relations, she combines extensive practical experience with a people-focused approach to professional development.\nAs Founder of I&G Academy, Ismay is committed to making learning accessible and meaningful, helping individuals and organisations develop skills, build confidence and reach their full potential.",
+					'quote'    => '“Take the Initiative. Embrace Growth.”',
 				),
 				array(
 					'initials' => 'GB',
 					'name'     => 'Greta Bondin',
 					'role'     => 'Co-Founder | I&G Academy – Initiative to Grow',
-					'bio'      => "With over 30 years of experience in administration, HR, business operations and project coordination, Greta Bondin brings extensive professional knowledge and organisational expertise to I&G Academy.\nAs Co-Founder, Greta oversees the Academy's administration and daily operations, ensuring a professional and welcoming experience for learners and trainers alike.",
+					'bio'      => "With over 30 years of experience in administration, HR, business operations and project coordination, Greta Bondin brings extensive professional knowledge and organisational expertise to I&G Academy.\nShe holds a BA in Management, alongside qualifications in payroll, HR administration, employment law, GDPR, and coaching and mentoring.\nAs Co-Founder, Greta oversees the Academy's administration and daily operations, ensuring a professional and welcoming experience for learners and trainers alike.\nPassionate about continuous development, she believes in creating opportunities for individuals to build confidence, develop their skills and achieve their professional goals.",
 					'quote'    => '',
 				),
 			),
@@ -121,7 +121,7 @@ class MDV_Elementor_About_Page extends \Elementor\Widget_Base {
 			'hero_sub'        => $s['hero_sub'] ?? '',
 			'story_kicker'    => $s['story_kicker'] ?? 'OUR STORY',
 			'story_title'     => $s['story_title'] ?? '',
-			'story_image'     => ! empty( $s['story_image']['url'] ) ? $s['story_image']['url'] : MDV_THEME_URI . '/assets/images/course_fire_marshal.jpg',
+			'story_image'     => ! empty( $s['story_image']['url'] ) ? $s['story_image']['url'] : MDV_THEME_URI . '/assets/images/ig_fire_safety.jpg',
 			'story_body'      => $s['story_body'] ?? '',
 			'story_tagline'   => $s['story_tagline'] ?? '',
 			'story_cta_text'  => $s['story_cta_text'] ?? 'Explore courses',

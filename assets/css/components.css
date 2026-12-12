@@ -26,13 +26,19 @@
   }
 }
 
+@media (min-width: 768px) {
+  .ig-section {
+    padding: 6rem 0;
+  }
+}
+
 .ig-section-secondary {
   background-color: var(--ig-secondary);
 }
 
 .ig-section-header {
   max-width: 42rem;
-  margin-bottom: 2.25rem;
+  margin-bottom: 2rem;
 }
 
 @media (min-width: 640px) {
@@ -42,16 +48,29 @@
 }
 
 .ig-section-title {
-  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  font-size: 1.875rem;
+  line-height: 2.25rem;
   font-weight: 800;
   color: var(--ig-navy);
-  margin: 0.5rem 0 0.65rem;
+  margin: 0.75rem 0 0;
+}
+
+@media (min-width: 768px) {
+  .ig-section-title {
+    font-size: 2.25rem;
+    line-height: 2.5rem;
+  }
+}
+
+.ig-section-header .ig-eyebrow {
+  line-height: 1.125rem;
 }
 
 .ig-section-sub {
   font-size: 1rem;
+  line-height: 1.5rem;
   color: var(--ig-muted-fg);
-  margin: 0;
+  margin: 0.75rem 0 0;
 }
 
 .ig-card-surface,
@@ -949,11 +968,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1.15rem 1.35rem;
-  font-family: var(--ig-font-display);
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--ig-navy);
+  padding: 1.25rem 1.5rem;
+  font-family: var(--ig-font-body);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  color: var(--ig-fg);
   cursor: pointer;
 }
 
@@ -973,10 +993,10 @@
 }
 
 .ig-faq-body {
-  padding: 0 1.35rem 1.2rem;
-  font-size: 0.9rem;
+  padding: 0 1.5rem 1.25rem;
+  font-size: 0.875rem;
   color: var(--ig-muted-fg);
-  line-height: 1.6;
+  line-height: 1.25rem;
 }
 
 /* =========================================================
@@ -986,22 +1006,37 @@
   background-image: var(--ig-gradient-navy);
   color: var(--ig-navy-fg);
   border-radius: 2rem;
-  padding: 3rem 1.5rem;
+  padding: 3rem 1.25rem;
   text-align: center;
-  box-shadow: var(--ig-shadow-lift);
+  position: relative;
+  overflow: hidden;
+}
+
+@media (min-width: 640px) {
+  .ig-cta-banner {
+    padding: 4rem 2rem;
+  }
 }
 
 @media (min-width: 768px) {
   .ig-cta-banner {
-    padding: 4.25rem 3rem;
+    padding: 4rem 4rem;
   }
 }
 
 .ig-cta-banner h2 {
   color: var(--ig-navy-fg);
-  font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+  font-size: 1.875rem;
+  line-height: 2.25rem;
   font-weight: 800;
-  margin: 1rem 0 0.65rem;
+  margin: 1rem 0 0;
+}
+
+@media (min-width: 768px) {
+  .ig-cta-banner h2 {
+    font-size: 2.25rem;
+    line-height: 2.5rem;
+  }
 }
 
 /* =========================================================
@@ -1118,8 +1153,10 @@
 
 @media (min-width: 1024px) {
   .mdv-single-layout {
-    grid-template-columns: 1.75fr 1fr;
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    gap: 2.5rem;
   }
+  .ig-course-aside { position: sticky; top: 6rem; height: fit-content; }
 }
 
 .ig-outcomes-grid {
@@ -1515,3 +1552,330 @@
   cursor: pointer;
   flex-shrink: 0;
 }
+
+/* =========================================================
+   ACCOUNT DASHBOARDS (Student / Employee / Business / Admin)
+   Mirrors the Lovable dashboard layout: 15rem sidebar + content.
+   ========================================================= */
+.ig-dash-wrap { background: var(--ig-secondary); }
+.ig-dash-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-top: 2rem; padding-bottom: 2rem; }
+@media (min-width: 1024px) {
+  .ig-dash-grid { grid-template-columns: 15rem minmax(0, 1fr); }
+  .ig-dash-side { position: sticky; top: 6rem; }
+  .ig-dash-nav { flex-direction: column; }
+}
+.ig-dash-side { min-width: 0; height: fit-content; padding: 0.75rem; }
+.ig-dash-user { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; }
+.ig-dash-user p { margin: 0; }
+.ig-dash-user-name { font-size: 0.875rem; font-weight: 700; color: var(--ig-fg); }
+.ig-dash-user-role { font-size: 0.75rem; color: var(--ig-muted-fg); }
+.ig-dash-avatar { display: flex; width: 2.5rem; height: 2.5rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; background: var(--ig-gradient-gold); color: var(--ig-navy); font-size: 0.875rem; font-weight: 700; }
+.ig-dash-nav { margin-top: 0.5rem; display: flex; gap: 0.25rem; overflow-x: auto; }
+.ig-dash-nav a,
+.ig-dash-nav button { display: flex; flex-shrink: 0; align-items: center; gap: 0.75rem; border: 0; border-radius: var(--ig-radius-xl); background: none; padding: 0.625rem 0.75rem; font-family: inherit; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; color: var(--ig-muted-fg); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color .15s, color .15s; }
+.ig-dash-nav a:hover,
+.ig-dash-nav button:hover { background: var(--ig-secondary); color: var(--ig-fg); }
+.ig-dash-nav .is-active,
+.ig-dash-nav .is-active:hover { background: var(--ig-navy); color: var(--ig-navy-fg); }
+.ig-dash-nav .ig-svg { width: 1rem; height: 1rem; }
+.ig-dash-main { min-width: 0; display: flex; flex-direction: column; gap: 1.5rem; }
+.ig-dash-main [data-dash-panel][hidden] { display: none !important; }
+.ig-dash-panelset { display: flex; flex-direction: column; gap: 1.5rem; }
+.ig-dash-h1 { margin: 0; font-size: 1.875rem; font-weight: 800; color: var(--ig-navy); }
+.ig-dash-hero { border-radius: var(--ig-radius-3xl); background: var(--ig-gradient-navy); padding: 1.75rem; color: var(--ig-navy-fg); }
+.ig-dash-hero.is-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.ig-dash-hero-kicker { margin: 0; font-size: 0.875rem; color: var(--ig-gold); }
+.ig-dash-hero h1 { margin: 0.25rem 0 0; font-size: 1.875rem; font-weight: 800; color: inherit; }
+.ig-dash-hero.is-row h1 { font-size: 1.5rem; }
+.ig-dash-hero-sub { margin: 0.5rem 0 0; font-size: 0.875rem; color: oklch(97% 0.01 255 / 0.75); }
+.ig-dash-hero .mdv-btn { margin-top: 1.25rem; }
+.ig-dash-hero.is-row .mdv-btn { margin-top: 0; }
+.ig-dash-stats { display: grid; gap: 1rem; }
+@media (min-width: 640px) { .ig-dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ig-dash-stats.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .ig-dash-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ig-dash-stats.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ig-dash-stat { padding: 1.25rem; }
+.ig-dash-stat-label { margin: 0; font-size: 0.75rem; font-weight: 600; color: var(--ig-muted-fg); }
+.ig-dash-stat-value { margin: 0.5rem 0 0; font-family: var(--ig-font-display); font-size: 1.875rem; line-height: 2.25rem; font-weight: 800; color: var(--ig-navy); font-variant-numeric: tabular-nums; }
+.ig-dash-badge { display: inline-block; margin-top: 0.5rem; border-radius: 9999px; padding: 0.125rem 0.5rem; font-size: 0.75rem; font-weight: 600; }
+.ig-dash-status { display: inline-block; white-space: nowrap; border-radius: 9999px; padding: 0.25rem 0.625rem; font-size: 0.75rem; font-weight: 600; }
+.is-tone-primary { background: color-mix(in oklch, var(--ig-primary) 10%, transparent); color: var(--ig-primary); }
+.is-tone-success { background: color-mix(in oklch, var(--ig-success) 10%, transparent); color: var(--ig-success); }
+.is-tone-warning { background: color-mix(in oklch, var(--ig-warning) 15%, transparent); color: var(--ig-warning); }
+.is-tone-accent  { background: var(--ig-accent); color: var(--ig-accent-fg); }
+.is-tone-muted   { background: var(--ig-muted); color: var(--ig-muted-fg); }
+.is-tone-danger  { background: color-mix(in oklch, oklch(58% 0.22 27) 10%, transparent); color: oklch(58% 0.22 27); }
+.ig-dash-panel { padding: 1.25rem; }
+@media (min-width: 768px) { .ig-dash-panel { padding: 1.5rem; } }
+.ig-dash-panel-head { margin-bottom: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 0.75rem; }
+@media (min-width: 640px) { .ig-dash-panel-head { grid-template-columns: minmax(0, 1fr) auto; } }
+.ig-dash-panel-head h2 { margin: 0; min-width: 0; font-size: 1.125rem; font-weight: 700; color: var(--ig-fg); }
+.ig-dash-empty { margin: 0; font-size: 0.875rem; color: var(--ig-muted-fg); }
+.ig-dash-courses { display: grid; gap: 1rem; }
+@media (min-width: 768px) { .ig-dash-courses { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ig-dash-course { overflow: hidden; border: 1px solid var(--ig-border); border-radius: var(--ig-radius-2xl); background: var(--ig-card); }
+.ig-dash-course img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.ig-dash-course-body { padding: 1rem; }
+.ig-dash-course-format { margin: 0; font-size: 0.75rem; color: var(--ig-muted-fg); }
+.ig-dash-course-title { margin: 0; font-weight: 700; color: var(--ig-fg); }
+.ig-dash-bar { height: 0.5rem; border-radius: 9999px; background: var(--ig-secondary); overflow: hidden; }
+.ig-dash-bar > span { display: block; height: 0.5rem; border-radius: 9999px; background: var(--ig-primary); }
+.ig-dash-bar > span.is-success { background: var(--ig-success); }
+.ig-dash-course-meta { margin: 0.375rem 0 0; display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--ig-muted-fg); }
+.mdv-btn.ig-btn-sm { padding: 0.5rem 0.75rem; font-size: 0.75rem; }
+.ig-dash-course .mdv-btn { margin-top: 0.75rem; width: 100%; }
+.ig-dash-list { display: flex; flex-direction: column; gap: 0.75rem; }
+.ig-dash-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; border: 1px solid var(--ig-border); border-radius: var(--ig-radius-2xl); padding: 1rem; background: var(--ig-card); }
+.ig-dash-row-main { flex: 1; min-width: 10rem; }
+.ig-dash-row-title { margin: 0; font-weight: 600; color: var(--ig-fg); }
+.ig-dash-row-meta { margin: 0.125rem 0 0; display: flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; color: var(--ig-muted-fg); }
+.ig-dash-row-meta .ig-svg { width: 0.85rem; height: 0.85rem; }
+.ig-dash-required { margin-left: 0.25rem; font-size: 0.75rem; color: oklch(58% 0.22 27); }
+.ig-dash-thumb { width: 3.5rem; height: 3.5rem; flex-shrink: 0; border-radius: var(--ig-radius-xl); object-fit: cover; }
+.ig-dash-datebox { display: flex; width: 3.5rem; height: 3.5rem; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--ig-radius-xl); background: color-mix(in oklch, var(--ig-primary) 10%, transparent); color: var(--ig-primary); }
+.ig-dash-datebox b { font-size: 1.125rem; line-height: 1; font-weight: 700; }
+.ig-dash-datebox span { font-size: 10px; font-weight: 600; text-transform: uppercase; }
+.ig-dash-w32 { width: 8rem; }
+.ig-dash-meters { display: flex; flex-direction: column; gap: 1rem; }
+.ig-dash-meter-head { margin-bottom: 0.25rem; display: flex; justify-content: space-between; font-size: 0.875rem; color: var(--ig-fg); }
+.ig-dash-meter-head b { font-weight: 600; }
+.ig-dash-table-wrap { overflow-x: auto; }
+.ig-dash-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem; }
+.ig-dash-table thead tr { border-bottom: 1px solid var(--ig-border); font-size: 0.75rem; color: var(--ig-muted-fg); }
+.ig-dash-table th { padding: 0.75rem 1rem 0.75rem 0; font-weight: 600; }
+.ig-dash-table td { padding: 0.75rem 1rem 0.75rem 0; vertical-align: middle; }
+.ig-dash-table tbody tr + tr { border-top: 1px solid var(--ig-border); }
+.ig-dash-table .ig-dash-person b { display: block; font-weight: 600; color: var(--ig-fg); }
+.ig-dash-table .ig-dash-person span { font-size: 0.75rem; color: var(--ig-muted-fg); }
+.ig-dash-progress-cell { display: flex; width: 7rem; align-items: center; gap: 0.5rem; }
+.ig-dash-progress-cell .ig-dash-bar { flex: 1; }
+.ig-dash-icon-btn { border: 0; background: none; padding: 0.25rem; color: var(--ig-muted-fg); cursor: pointer; display: inline-flex; }
+.ig-dash-icon-btn:hover { color: oklch(58% 0.22 27); }
+.ig-dash-icon-btn .ig-svg { width: 1rem; height: 1rem; }
+.ig-dash-tools { display: flex; gap: 0.5rem; }
+.ig-dash-search { position: relative; display: none; }
+@media (min-width: 640px) { .ig-dash-search { display: block; } }
+.ig-dash-search .ig-svg { position: absolute; left: 0.75rem; top: 50%; width: 1rem; height: 1rem; transform: translateY(-50%); color: var(--ig-muted-fg); }
+.ig-dash-search input { height: 2.25rem; width: 11rem; margin: 0; padding-left: 2.25rem; border-radius: 9999px; }
+.ig-dash-form { display: grid; gap: 0.75rem; }
+@media (min-width: 768px) { .ig-dash-form.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; } }
+.ig-dash-form .mdv-label { margin: 0; }
+.ig-dash-msg { margin: 0.5rem 0 0; font-size: 0.85rem; }
+
+.ig-dash-wrap .ig-dash-user-name, .ig-dash-wrap .ig-dash-meter-head, .ig-dash-wrap .ig-dash-table, .ig-dash-wrap .ig-dash-hero-kicker, .ig-dash-wrap .ig-dash-hero-sub, .ig-dash-wrap .ig-dash-empty { line-height: 1.25rem; }
+.ig-dash-wrap .ig-dash-user-role, .ig-dash-wrap .ig-dash-stat-label, .ig-dash-wrap .ig-dash-badge, .ig-dash-wrap .ig-dash-status, .ig-dash-wrap .ig-dash-row-meta, .ig-dash-wrap .ig-dash-course-meta, .ig-dash-wrap .ig-dash-course-format, .ig-dash-wrap .ig-dash-required { line-height: 1rem; }
+.ig-dash-wrap .ig-dash-panel-head h2 { line-height: 1.75rem; }
+.ig-dash-wrap .ig-dash-h1, .ig-dash-wrap .ig-dash-hero h1 { line-height: 2.25rem; }
+.ig-dash-wrap .ig-dash-hero.is-row h1 { line-height: 2rem; }
+
+/* Lovable PageHero: eyebrow + h1 (3xl/4xl/5xl) + text-lg subtitle, py-14 / md:py-20 */
+.ig-page-hero { padding: 3.5rem 0; }
+@media (min-width: 768px) { .ig-page-hero { padding: 5rem 0; } }
+.ig-page-hero .ig-eyebrow { line-height: 1.125rem; }
+.ig-page-hero-title { margin: 0.75rem 0 0; max-width: 48rem; font-size: 1.875rem; line-height: 2.25rem; font-weight: 800; color: var(--ig-navy); }
+@media (min-width: 640px) { .ig-page-hero-title { font-size: 2.25rem; line-height: 2.5rem; } }
+@media (min-width: 768px) { .ig-page-hero-title { font-size: 3rem; line-height: 1; } }
+.ig-page-hero-sub { margin-top: 1rem; max-width: 42rem; font-size: 1.125rem; line-height: 1.75rem; color: var(--ig-muted-fg); }
+
+/* Gold gradient icon tile (Lovable feature cards) */
+.ig-gold-tile { display: flex; width: 2.75rem; height: 2.75rem; align-items: center; justify-content: center; border-radius: var(--ig-radius-xl); background: var(--ig-gradient-gold); color: var(--ig-navy); }
+.ig-gold-tile .ig-svg { width: 1.25rem; height: 1.25rem; }
+.ig-feature-title { margin: 1rem 0 0; font-size: 1rem; line-height: 1.5rem; font-weight: 700; color: var(--ig-fg); }
+.ig-feature-desc { margin: 0.25rem 0 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ig-muted-fg); }
+
+/* Single course (Lovable CourseDetail) */
+.ig-course-hero, .ig-course-hero.ig-page-hero { padding: 3rem 0; }
+.ig-course-hero .ig-breadcrumb { font-size: 0.75rem; line-height: 1rem; margin: 0; }
+.ig-course-hero .ig-pill-row { margin: 1rem 0 0; gap: 0.5rem; }
+.ig-course-hero .ig-pill { padding: 0.25rem 0.625rem; line-height: 1rem; }
+.ig-pill-plain { background: var(--ig-bg); border-color: transparent; color: var(--ig-fg); }
+.ig-pill-gold { color: var(--ig-gold-deep); }
+.ig-course-title { margin: 1rem 0 0; font-size: 2.25rem; line-height: 2.5rem; font-weight: 800; color: var(--ig-navy); }
+@media (min-width: 768px) { .ig-course-title { font-size: 3rem; line-height: 1; } }
+.ig-course-lead { margin: 1rem 0 0; max-width: 42rem; font-size: 1.125rem; line-height: 1.75rem; color: var(--ig-muted-fg); }
+.ig-course-meta { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 1.5rem; font-size: 0.875rem; line-height: 1.25rem; color: var(--ig-fg); }
+.ig-course-meta .ig-meta-item { display: inline-flex; align-items: center; gap: 0.5rem; }
+.ig-course-meta .ig-svg { width: 1rem; height: 1rem; color: var(--ig-primary); }
+.ig-course-main > * + * { margin-top: 3rem; }
+.ig-course-image { display: block; width: 100%; aspect-ratio: 16 / 8; object-fit: cover; border-radius: var(--ig-radius-3xl); box-shadow: var(--ig-shadow-soft); }
+.ig-course-h2 { margin: 0 0 1rem; font-size: 1.5rem; line-height: 2rem; font-weight: 800; color: var(--ig-navy); }
+.ig-course-modules .ig-module-card + .ig-module-card { margin-top: 0.75rem; }
+.ig-related-grid { grid-template-columns: 1fr; gap: 1.5rem; }
+@media (min-width: 768px) { .ig-related-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Lovable Section: py-14 / sm:py-20 / md:py-24 */
+.ig-section-lg { padding: 3.5rem 0; }
+@media (min-width: 640px) { .ig-section-lg { padding: 5rem 0; } }
+@media (min-width: 768px) { .ig-section-lg { padding: 6rem 0; } }
+.ig-section-head { margin-bottom: 2rem; max-width: 42rem; }
+@media (min-width: 640px) { .ig-section-head { margin-bottom: 3rem; } }
+.ig-section-head .ig-eyebrow, .ig-about-story .ig-eyebrow { line-height: 1.125rem; }
+.ig-h2-3xl, .ig-h2-4xl { margin: 0.75rem 0 0; font-size: 1.875rem; line-height: 2.25rem; font-weight: 800; color: var(--ig-navy); }
+@media (min-width: 768px) { .ig-h2-4xl { font-size: 2.25rem; line-height: 2.5rem; } }
+.ig-prose-muted { color: var(--ig-muted-fg); }
+.ig-prose-muted > p { margin: 0; line-height: 1.5rem; }
+.ig-prose-muted > p + p { margin-top: var(--ig-prose-gap, 1rem); }
+.ig-tagline { margin: 1.5rem 0 0; font-family: var(--ig-font-display); font-size: 1.125rem; line-height: 1.75rem; font-weight: 700; font-style: italic; color: var(--ig-primary); }
+
+/* About */
+.ig-about-story { display: grid; gap: 3rem; align-items: start; }
+@media (min-width: 1024px) { .ig-about-story { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ig-about-story-img { display: block; width: 100%; height: auto; border-radius: var(--ig-radius-3xl); box-shadow: var(--ig-shadow-lift); }
+.ig-founders-grid { display: grid; min-width: 0; gap: 1.5rem; }
+@media (min-width: 1024px) { .ig-founders-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ig-founder-card { display: flex; min-width: 0; flex-direction: column; padding: 1.5rem; }
+@media (min-width: 768px) { .ig-founder-card { padding: 2rem; } }
+.ig-founder-avatar { display: grid; width: 3.5rem; height: 3.5rem; flex-shrink: 0; place-items: center; border-radius: 9999px; background: var(--ig-gradient-navy); font-family: var(--ig-font-display); font-size: 1.125rem; font-weight: 800; color: var(--ig-navy-fg); }
+.ig-founder-name { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 800; color: var(--ig-fg); }
+.ig-founder-role { margin: 0; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; color: var(--ig-gold-deep); }
+.ig-gold-rule { height: 2px; background: linear-gradient(90deg, transparent, var(--ig-gold), transparent); }
+.ig-founder-quote { margin: 1.5rem 0 0; border-left: 4px solid var(--ig-gold); padding-left: 1rem; font-family: var(--ig-font-display); font-size: 1.125rem; line-height: 1.75rem; font-weight: 700; font-style: italic; color: var(--ig-primary); }
+.ig-values-grid { display: grid; gap: 1.25rem; }
+@media (min-width: 640px) { .ig-values-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .ig-values-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ig-value-icon { display: block; color: var(--ig-gold-deep); line-height: 0; }
+.ig-value-icon .ig-svg { width: 1.75rem; height: 1.75rem; }
+
+/* Contact (Lovable) */
+.ig-contact-grid { display: grid; gap: 2.5rem; }
+@media (min-width: 1024px) { .ig-contact-grid { grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; } }
+.ig-contact-form { display: grid; gap: 1rem; padding: 1.5rem; position: relative; }
+@media (min-width: 768px) { .ig-contact-form { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 2rem; } .ig-col-span-2 { grid-column: span 2 / span 2; } }
+.ig-field-label { display: block; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; color: var(--ig-fg); }
+.ig-input-field { display: block; width: 100%; margin-top: 0.375rem; padding: 0.65rem 0.9rem; border: 1px solid var(--ig-input); border-radius: var(--ig-radius); background: var(--ig-bg); font-family: var(--ig-font-body); font-size: 0.9rem; font-weight: 400; line-height: 1.285rem; color: var(--ig-fg); box-sizing: border-box; }
+.ig-input-field:focus { outline: 2px solid color-mix(in oklch, var(--ig-primary) 35%, transparent); outline-offset: 1px; border-color: var(--ig-primary); }
+.ig-contact-card { display: flex; gap: 1rem; padding: 1.25rem; }
+.ig-contact-icon { flex-shrink: 0; color: var(--ig-primary); line-height: 0; }
+.ig-contact-icon .ig-svg { width: 1.25rem; height: 1.25rem; }
+.ig-contact-label { margin: 0; font-size: 0.75rem; line-height: 1rem; color: var(--ig-muted-fg); }
+.ig-contact-value { font-weight: 600; color: var(--ig-fg); text-decoration: none; line-height: 1.5rem; }
+.ig-contact-value:hover { color: var(--ig-primary); }
+
+/* Format cards (Lovable: aspect 4/5, p-6, rounded icon tile) */
+.ig-format-card { min-height: 0; aspect-ratio: 4 / 5; padding: 1.5rem; }
+@media (min-width: 1024px) { .ig-format-card { min-height: 0; } }
+.ig-format-card::after { background: linear-gradient(to top, var(--ig-navy), oklch(25% 0.09 266 / 0.6), transparent); }
+.ig-format-card .ig-gold-icon-circle { border-radius: var(--ig-radius-xl); margin-bottom: 1rem; }
+.ig-format-title { font-size: 1.25rem; line-height: 1.75rem; margin: 0; }
+.ig-format-desc { margin: 0.5rem 0 0; line-height: 1.25rem; color: oklch(97% 0.01 255 / 0.8); }
+.ig-format-link { margin-top: 1rem; line-height: 1.25rem; gap: 0.25rem; }
+
+/* Testimonials (Lovable) */
+.ig-testimonial-wrap .ig-testimonial-slide { max-width: 48rem; margin: 0 auto; }
+.ig-quote-icon { margin: 0 0 0; line-height: 0; }
+.ig-quote-icon .ig-svg { width: 2.5rem; height: 2.5rem; }
+.ig-quote-text { margin: 1.5rem auto 0; max-width: 48rem; font-size: 1.5rem; line-height: 2rem; }
+@media (min-width: 768px) { .ig-quote-text { font-size: 1.875rem; line-height: 2.25rem; } }
+.ig-quote-author { margin: 1.25rem 0 0; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; color: var(--ig-fg); }
+.ig-quote-author span { font-weight: 400; color: var(--ig-muted-fg); }
+.ig-quote-dots { margin-top: 1.5rem; gap: 0.5rem; }
+.ig-quote-dot.is-active { width: 2rem; }
+.ig-logos-row { margin-top: 3.5rem; }
+
+/* Course card (Lovable CourseCard) */
+.mdv-course-card .ig-course-cat { line-height: 1.125rem; }
+.mdv-course-card .mdv-course-title { margin-top: 0.5rem; font-size: 1.125rem; line-height: 1.75rem; }
+.mdv-course-card .mdv-course-excerpt { margin-top: 0.375rem; font-size: 0.875rem; line-height: 1.25rem; }
+.mdv-course-card .mdv-course-meta { margin-top: 1rem; font-size: 0.75rem; line-height: 1rem; }
+.mdv-course-card .mdv-price { font-size: 1.25rem; line-height: 1.75rem; }
+
+/* Home course filter pills (Lovable: px-4 py-2 text-sm, no border, mb-8) */
+#ig-home-filter-tabs { margin-bottom: 2rem; }
+#ig-home-filter-tabs .mdv-filter-tab { padding: 0.5rem 1rem; font-size: 0.875rem; line-height: 1.25rem; border: 0; }
+.mdv-course-card .mdv-course-footer .mdv-btn { padding: 0.5rem 1rem; font-size: 0.75rem; line-height: 1rem; }
+.ig-dash-wrap [hidden] { display: none !important; }
+
+/* Membership card */
+.ig-member-head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.ig-member-name { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 800; color: var(--ig-navy); }
+.ig-member-meta { margin: 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ig-muted-fg); }
+.ig-member-grid { margin: 1.25rem 0 0; display: grid; gap: 0.75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1024px) { .ig-member-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ig-member-grid > div { padding: 0.75rem 1rem; border: 1px solid var(--ig-border); border-radius: var(--ig-radius-xl); background: var(--ig-secondary); }
+.ig-member-grid dt { font-size: 0.75rem; line-height: 1rem; font-weight: 600; color: var(--ig-muted-fg); }
+.ig-member-grid dd { margin: 0.25rem 0 0; font-size: 0.95rem; font-weight: 700; color: var(--ig-fg); }
+.ig-member-card .ig-dash-stat { box-shadow: none; }
+
+/* ==========================================================================
+   Smooth motion — every change eases in instead of jumping
+   ========================================================================== */
+html { scroll-behavior: smooth; scrollbar-gutter: stable; }
+
+/* Page-to-page: cross-fade instead of a white flash (Chrome / Edge / Safari 18+).
+   Header and footer stay put while only the content changes. */
+@view-transition { navigation: auto; }
+.mdv-site-header, .mdv-header, header.site-header, #masthead { view-transition-name: ig-header; }
+.mdv-site-footer, .mdv-footer, footer.site-footer, #colophon { view-transition-name: ig-footer; }
+::view-transition-old(root) { animation: igFadeOut 0.18s ease both; }
+::view-transition-new(root) { animation: igFadeUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+::view-transition-group(ig-header), ::view-transition-group(ig-footer) { animation-duration: 0s; }
+@keyframes igFadeOut { to { opacity: 0; } }
+
+/* Dashboard panels: height eases while switching, no sudden jump. */
+.ig-dash-main { transition: min-height 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+[data-dash-panel].is-leaving { animation: igFadeOut 0.14s ease both; }
+
+:root {
+  --ig-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ig-dur: 0.28s;
+}
+
+/* Interactive elements glide between states (hover, focus, active). */
+a, button, .mdv-btn, .mdv-input, .mdv-label input, select, textarea,
+.mdv-filter-tab, .ig-card-surface, .mdv-course-card, .ig-course-card,
+.ig-dash-nav a, .ig-dash-nav button, .ig-dash-status, .ig-dash-row,
+.ig-dash-table tr, .ig-format-card, .ig-gold-tile, .ig-faq-item,
+.mdv-header, .mdv-header a, .mdv-footer a {
+  transition:
+    color var(--ig-dur) var(--ig-ease),
+    background-color var(--ig-dur) var(--ig-ease),
+    border-color var(--ig-dur) var(--ig-ease),
+    box-shadow var(--ig-dur) var(--ig-ease),
+    transform var(--ig-dur) var(--ig-ease),
+    opacity var(--ig-dur) var(--ig-ease);
+}
+
+/* Buttons press softly. */
+.mdv-btn:active, .mdv-filter-tab:active, .ig-dash-nav a:active, .ig-dash-nav button:active { transform: scale(0.98); }
+
+/* Progress bars fill smoothly. */
+.ig-dash-bar span, .ig-dash-bar > *, .igov-bar span, [class*="progress"] > span {
+  transition: width 0.8s var(--ig-ease);
+}
+
+/* Anything shown after being hidden fades and slides in. */
+@keyframes igFadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes igFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+[data-dash-panel]:not([hidden]),
+#ig-auth-login:not([hidden]), #ig-auth-register:not([hidden]), #ig-auth-business:not([hidden]),
+.ig-dash-wrap form:not([hidden]),
+.mdv-course-card, .ig-course-card {
+  animation: igFadeUp 0.35s var(--ig-ease) both;
+}
+
+
+/* FAQ / accordion answers open gently. */
+details[open] > *:not(summary) { animation: igFadeUp 0.3s var(--ig-ease) both; }
+
+/* Mobile menu / dropdowns. */
+.mdv-mobile-menu, .mdv-nav-mobile, [class*="mobile-menu"] { transition: opacity var(--ig-dur) var(--ig-ease), transform var(--ig-dur) var(--ig-ease); }
+
+/* Respect users who turn motion off in their system settings. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Keep wide dashboard tables inside the card on phones (they scroll sideways in place). */
+.ig-dash-main, .ig-dash-panelset, .ig-dash-main > section, .ig-dash-panelset > section, .ig-dash-table-wrap { min-width: 0; max-width: 100%; }
+.ig-dash-table-wrap { -webkit-overflow-scrolling: touch; }
+.ig-dash-wrap { overflow-x: clip; }

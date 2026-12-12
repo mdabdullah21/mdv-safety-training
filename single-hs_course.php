@@ -19,9 +19,11 @@ while ( have_posts() ) :
 	}
 
 	$format        = get_post_meta( $course_id, '_mdv_format', true ) ?: 'face_to_face';
-	$category      = get_post_meta( $course_id, '_mdv_category', true ) ?: 'SAFETY TRAINING';
+	$category      = mdv_course_category_label( $course_id );
 	$level         = get_post_meta( $course_id, '_mdv_level', true ) ?: 'Introductory';
-	$price         = floatval( get_post_meta( $course_id, '_mdv_price', true ) ?: 95 );
+	$price         = floatval( get_post_meta( $course_id, '_mdv_price', true ) );
+	$has_price     = $price > 0;
+	$sample_note   = '1' === (string) get_option( 'mdv_show_sample_prices', '1' );
 	$duration      = get_post_meta( $course_id, '_mdv_duration', true ) ?: 'Half day (4 hrs)';
 	$accreditation = get_post_meta( $course_id, '_mdv_accreditation', true ) ?: 'OHSA Malta & EU Directive';
 	$audience      = get_post_meta( $course_id, '_mdv_audience', true ) ?: 'All employees, new starters and supervisors.';
@@ -47,7 +49,7 @@ while ( have_posts() ) :
 	$thumb_url = get_the_post_thumbnail_url( $course_id, 'large' ) ?: ( MDV_THEME_URI . '/assets/images/course_fire_marshal.jpg' );
 	?>
 	<main id="primary">
-		<section class="ig-page-hero">
+		<section class="ig-page-hero ig-course-hero">
 			<div class="mdv-container">
 				<div class="ig-breadcrumb">
 					<a href="<?php echo esc_url( get_post_type_archive_link( 'hs_course' ) ); ?>"><?php esc_html_e( 'Courses', 'mdv-safety' ); ?></a>
@@ -56,27 +58,25 @@ while ( have_posts() ) :
 				</div>
 				<div class="ig-pill-row">
 					<span class="ig-pill ig-pill-warm"><?php echo esc_html( $format_labels[ $format ] ?? $format ); ?></span>
-					<span class="ig-pill"><?php echo esc_html( $level ); ?></span>
-					<span class="ig-pill"><?php echo mdv_icon( 'award' ); ?> <?php esc_html_e( 'Certificate', 'mdv-safety' ); ?></span>
+					<span class="ig-pill ig-pill-plain"><?php echo esc_html( $level ); ?></span>
+					<span class="ig-pill ig-pill-plain ig-pill-gold"><?php echo mdv_icon( 'award' ); ?> <?php esc_html_e( 'Certificate', 'mdv-safety' ); ?></span>
 				</div>
-				<h1 style="font-size:clamp(2rem,3.8vw,2.9rem);font-weight:800;margin:0 0 0.75rem;"><?php the_title(); ?></h1>
-				<p style="font-size:1.05rem;color:var(--ig-muted-fg);max-width:42rem;margin:0 0 1.25rem;"><?php echo esc_html( get_the_excerpt() ); ?></p>
-				<div style="display:flex;flex-wrap:wrap;gap:1.25rem;font-size:0.875rem;color:var(--ig-muted-fg);">
+				<h1 class="ig-course-title"><?php the_title(); ?></h1>
+				<p class="ig-course-lead"><?php echo esc_html( get_the_excerpt() ); ?></p>
+				<div class="ig-course-meta">
 					<span class="ig-meta-item"><?php echo mdv_icon( 'clock' ); ?> <?php echo esc_html( $duration ); ?></span>
 					<span class="ig-meta-item"><?php echo mdv_icon( 'globe' ); ?> <?php echo esc_html( $format_labels[ $format ] ?? $format ); ?></span>
 				</div>
 			</div>
 		</section>
 
-		<div class="mdv-container" style="padding-top:2.5rem;padding-bottom:4.5rem;">
+		<div class="mdv-container" style="padding-top:3rem;padding-bottom:3rem;">
 			<div class="mdv-single-layout">
-				<div>
-					<div style="border-radius:var(--ig-radius-2xl);overflow:hidden;border:1px solid var(--ig-border);aspect-ratio:16/10;margin-bottom:2rem;box-shadow:var(--ig-shadow-soft);">
-						<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php echo esc_attr( get_the_title() ); ?>" style="width:100%;height:100%;object-fit:cover;display:block;">
-					</div>
+				<div class="ig-course-main">
+					<img class="ig-course-image" src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php echo esc_attr( get_the_title() ); ?>">
 
-					<section style="margin-bottom:2.25rem;">
-						<h2 style="font-size:1.35rem;margin-bottom:1rem;"><?php esc_html_e( 'What you will learn', 'mdv-safety' ); ?></h2>
+					<section>
+						<h2 class="ig-course-h2"><?php esc_html_e( 'What you will learn', 'mdv-safety' ); ?></h2>
 						<div class="ig-outcomes-grid">
 							<?php foreach ( $outcomes as $item ) : ?>
 								<div class="ig-outcome-item">
@@ -87,26 +87,32 @@ while ( have_posts() ) :
 						</div>
 					</section>
 
-					<section style="margin-bottom:2.25rem;">
-						<h2 style="font-size:1.35rem;margin-bottom:0.65rem;"><?php esc_html_e( 'Who should attend', 'mdv-safety' ); ?></h2>
-						<p style="color:var(--ig-muted-fg);margin:0 0 0.5rem;"><?php echo esc_html( $audience ); ?></p>
-						<p style="font-size:0.875rem;color:var(--ig-muted-fg);margin:0;"><strong><?php esc_html_e( 'Entry requirements:', 'mdv-safety' ); ?></strong> <?php esc_html_e( 'None.', 'mdv-safety' ); ?></p>
+					<section>
+						<h2 class="ig-course-h2"><?php esc_html_e( 'Who should attend', 'mdv-safety' ); ?></h2>
+						<p style="color:var(--ig-muted-fg);margin:0;"><?php echo esc_html( $audience ); ?></p>
+						<p style="font-size:0.875rem;line-height:1.25rem;color:var(--ig-muted-fg);margin:0.5rem 0 0;"><strong style="color:var(--ig-fg);"><?php esc_html_e( 'Entry requirements:', 'mdv-safety' ); ?></strong> <?php esc_html_e( 'None.', 'mdv-safety' ); ?></p>
 					</section>
 
 					<?php if ( '' !== trim( get_the_content() ) ) : ?>
-						<div class="mdv-prose" style="margin-bottom:2.25rem;color:var(--ig-muted-fg);">
+						<div class="mdv-prose" style="color:var(--ig-muted-fg);">
 							<?php the_content(); ?>
 						</div>
 					<?php endif; ?>
 
-					<section style="margin-bottom:2.25rem;">
-						<h2 style="font-size:1.35rem;margin-bottom:1rem;"><?php esc_html_e( 'Course content', 'mdv-safety' ); ?></h2>
+					<section class="ig-course-modules">
+						<h2 class="ig-course-h2"><?php esc_html_e( 'Course content', 'mdv-safety' ); ?></h2>
 						<?php if ( ! empty( $lessons ) ) : ?>
 							<?php foreach ( $lessons as $idx => $lesson ) : ?>
 								<div class="ig-card-surface ig-module-card">
 									<h4><?php echo esc_html( $lesson['title'] ?? ( 'Module ' . ( $idx + 1 ) ) ); ?></h4>
 									<ul>
-										<li><?php echo mdv_icon( 'play-circle' ); ?> <?php echo esc_html( ( $lesson['duration'] ?? '12:00' ) . ' — ' . __( 'Interactive module & knowledge check', 'mdv-safety' ) ); ?></li>
+										<?php if ( ! empty( $lesson['topics'] ) && is_array( $lesson['topics'] ) ) : ?>
+											<?php foreach ( $lesson['topics'] as $topic ) : ?>
+												<li><?php echo mdv_icon( 'circle-check' ); ?> <?php echo esc_html( $topic ); ?></li>
+											<?php endforeach; ?>
+										<?php else : ?>
+											<li><?php echo mdv_icon( 'play-circle' ); ?> <?php echo esc_html( ( $lesson['duration'] ?? '' ) ? $lesson['duration'] . ' — ' . __( 'Interactive module & knowledge check', 'mdv-safety' ) : __( 'Interactive module & knowledge check', 'mdv-safety' ) ); ?></li>
+										<?php endif; ?>
 									</ul>
 								</div>
 							<?php endforeach; ?>
@@ -129,7 +135,7 @@ while ( have_posts() ) :
 					</section>
 
 					<?php if ( 'pre_recorded' === $format && ! empty( $lessons ) ) : ?>
-						<section class="ig-card-surface" style="padding:1.5rem;margin-bottom:2.25rem;">
+						<section class="ig-card-surface" style="padding:1.5rem;">
 							<h2 style="font-size:1.25rem;margin-bottom:0.5rem;"><?php esc_html_e( 'Interactive Video Modules & Automatic Quiz', 'mdv-safety' ); ?></h2>
 							<p style="font-size:0.875rem;color:var(--ig-muted-fg);margin:0 0 1.25rem;">
 								<?php esc_html_e( 'Progress is recorded automatically as each module completes. Once all modules reach 100%, your certification quiz unlocks automatically.', 'mdv-safety' ); ?>
@@ -138,15 +144,15 @@ while ( have_posts() ) :
 						</section>
 					<?php endif; ?>
 
-					<section style="margin-bottom:2.25rem;">
-						<h2 style="font-size:1.35rem;margin-bottom:0.65rem;"><?php esc_html_e( 'Assessment & certification', 'mdv-safety' ); ?></h2>
+					<section>
+						<h2 class="ig-course-h2"><?php esc_html_e( 'Assessment & certification', 'mdv-safety' ); ?></h2>
 						<p style="color:var(--ig-muted-fg);margin:0;">
 							<?php echo esc_html( $accreditation ); ?> &mdash; <?php esc_html_e( 'Short end-of-course knowledge check (pass mark 70%). A digital certificate is issued on successful completion.', 'mdv-safety' ); ?>
 						</p>
 					</section>
 
 					<section>
-						<h2 style="font-size:1.35rem;margin-bottom:1rem;"><?php esc_html_e( 'Frequently asked questions', 'mdv-safety' ); ?></h2>
+						<h2 class="ig-course-h2"><?php esc_html_e( 'Frequently asked questions', 'mdv-safety' ); ?></h2>
 						<div class="ig-faq-group" style="max-width:100%;">
 							<details class="ig-faq-item" open>
 								<summary class="ig-faq-summary"><span><?php esc_html_e( 'How do I book a course?', 'mdv-safety' ); ?></span><?php echo mdv_icon( 'chevron-down' ); ?></summary>
@@ -164,10 +170,10 @@ while ( have_posts() ) :
 					</section>
 				</div>
 
-				<aside>
-					<div class="ig-card-surface" style="padding:1.5rem;position:sticky;top:6rem;" id="ig-single-booking-widget" data-unit-price="<?php echo esc_attr( $price ); ?>">
+				<aside class="ig-course-aside">
+					<div class="ig-card-surface" style="padding:1.5rem;" id="ig-single-booking-widget" data-unit-price="<?php echo esc_attr( $price ); ?>">
 						<div style="display:flex;align-items:baseline;gap:0.4rem;margin-bottom:0.85rem;">
-							<strong style="font-size:2rem;font-family:var(--ig-font-display);color:var(--ig-navy);font-variant-numeric:tabular-nums;">&euro;<?php echo esc_html( intval( $price ) ); ?></strong>
+							<strong style="font-size:2rem;font-family:var(--ig-font-display);color:var(--ig-navy);font-variant-numeric:tabular-nums;"><?php echo esc_html( mdv_currency_symbol() . intval( $price ) ); ?></strong>
 							<span style="font-size:0.82rem;color:var(--ig-muted-fg);"><?php esc_html_e( 'per person · sample', 'mdv-safety' ); ?></span>
 						</div>
 
@@ -182,10 +188,10 @@ while ( have_posts() ) :
 								<?php foreach ( $sessions as $idx => $session ) :
 									$seats      = intval( $session['seats'] ?? 10 );
 									$time_label = $session['time'] ?? '';
-									$label_val  = trim( ( $session['date'] ?? '' ) . ( $time_label ? ' ' . $time_label : '' ) . ' | ' . ( $session['location'] ?? '' ) );
+									$label_val  = mdv_session_label( $session );
 									?>
 									<label class="ig-session-option <?php echo 0 === $idx ? 'is-selected' : ''; ?>">
-										<input type="radio" name="ig_session_radio" value="<?php echo esc_attr( $label_val ); ?>" <?php checked( $idx, 0 ); ?>>
+										<input type="radio" name="ig_session_radio" value="<?php echo esc_attr( $label_val ); ?>" <?php checked( $idx, 0 ); ?> <?php disabled( $seats <= 0 ); ?>>
 										<div style="font-size:0.82rem;">
 											<div style="font-weight:700;color:var(--ig-navy);display:flex;align-items:center;gap:0.35rem;">
 												<?php echo mdv_icon( 'calendar' ); ?>
@@ -202,7 +208,11 @@ while ( have_posts() ) :
 										<span class="ig-seats-badge <?php echo $seats <= 3 ? 'is-low' : ''; ?>">
 											<?php
 											/* translators: %d: seats remaining */
-											printf( esc_html__( '%d left', 'mdv-safety' ), $seats );
+											if ( $seats <= 0 ) {
+												esc_html_e( 'Sold out', 'mdv-safety' );
+											} else {
+												printf( esc_html__( '%d left', 'mdv-safety' ), $seats );
+											}
 											?>
 										</span>
 									</label>
@@ -218,6 +228,7 @@ while ( have_posts() ) :
 							<input type="number" id="ig-participants-qty" value="1" min="1" max="50" style="width:4.5rem;padding:0.45rem 0.6rem;border:1px solid var(--ig-input);border-radius:var(--ig-radius-lg);text-align:center;font-weight:600;">
 						</div>
 
+						<?php if ( $has_price ) : ?>
 						<button
 							type="button"
 							id="ig-book-now-btn"
@@ -228,8 +239,12 @@ while ( have_posts() ) :
 							data-course-price="<?php echo esc_attr( $price ); ?>"
 							data-course-format="<?php echo esc_attr( $format ); ?>"
 						>
-							<?php echo esc_html( sprintf( __( 'Book now · €%d', 'mdv-safety' ), intval( $price ) ) ); ?>
+							<?php echo esc_html( sprintf( __( 'Book now · %1$s%2$d', 'mdv-safety' ), mdv_currency_symbol(), intval( $price ) ) ); ?>
 						</button>
+
+						<?php else : ?>
+						<a class="mdv-btn mdv-btn-gold" style="width:100%;" href="<?php echo esc_url( home_url( '/contact/' ) ); ?>"><?php esc_html_e( 'Contact us to book', 'mdv-safety' ); ?></a>
+						<?php endif; ?>
 
 						<p style="font-size:0.75rem;color:var(--ig-muted-fg);text-align:center;margin:0.75rem 0 0;">
 							<?php esc_html_e( 'Secure checkout · Card & Google Pay', 'mdv-safety' ); ?>
@@ -248,10 +263,10 @@ while ( have_posts() ) :
 		) );
 		if ( $related->have_posts() ) :
 			?>
-			<section class="ig-section ig-section-secondary">
+			<section class="ig-section-secondary" style="padding:4rem 0;">
 				<div class="mdv-container">
-					<h2 style="font-size:1.5rem;margin-bottom:1.5rem;"><?php esc_html_e( 'Related courses', 'mdv-safety' ); ?></h2>
-					<div class="mdv-course-grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,380px));">
+					<h2 class="ig-course-h2" style="margin-bottom:2rem;"><?php esc_html_e( 'Related courses', 'mdv-safety' ); ?></h2>
+					<div class="mdv-course-grid ig-related-grid">
 						<?php
 						while ( $related->have_posts() ) :
 							$related->the_post();

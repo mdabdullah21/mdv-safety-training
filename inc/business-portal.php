@@ -28,6 +28,10 @@ function mdv_render_course_player_ui( $course_id, $lessons = array(), $quiz = ar
 		$quiz = get_post_meta( $course_id, '_mdv_quiz', true ) ?: array();
 	}
 
+	if ( ! mdv_user_has_course_access( $course_id ) ) {
+		return mdv_render_course_player_locked( $course_id, $lessons );
+	}
+
 	$quiz_public = array();
 	foreach ( $quiz as $q ) {
 		$quiz_public[] = array(
@@ -106,6 +110,57 @@ function mdv_render_course_player_ui( $course_id, $lessons = array(), $quiz = ar
 }
 
 /**
+ * Locked player shown to visitors who have not booked / been assigned the course.
+ * Same shell & lesson-list styling as the real player, but no video URLs are output.
+ */
+function mdv_render_course_player_locked( $course_id, $lessons ) {
+	$login_url = home_url( '/login/' );
+	ob_start();
+	?>
+	<div class="mdv-player-shell is-locked">
+		<div class="mdv-player-header">
+			<div>
+				<span style="font-size:0.78rem;color:var(--ig-muted-fg);"><?php esc_html_e( 'Course content locked', 'mdv-safety' ); ?></span>
+				<h3 style="margin:4px 0 0;font-size:1.125rem;"><?php echo esc_html( get_the_title( $course_id ) ); ?></h3>
+			</div>
+		</div>
+		<div class="mdv-player-grid">
+			<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:0.85rem;border-radius:var(--ig-radius-lg);background:var(--ig-navy);color:#fff;aspect-ratio:16/9;padding:1.5rem;">
+				<span style="display:inline-flex;color:var(--ig-gold);"><?php echo mdv_icon( 'play-circle' ); ?></span>
+				<p style="margin:0;max-width:26rem;font-size:0.95rem;">
+					<?php
+					echo is_user_logged_in()
+						? esc_html__( 'Book this course to unlock the video modules and certification quiz.', 'mdv-safety' )
+						: esc_html__( 'Already booked? Sign in with the email you used at checkout. New here? Book the course to unlock the modules.', 'mdv-safety' );
+					?>
+				</p>
+				<div style="display:flex;gap:0.6rem;flex-wrap:wrap;justify-content:center;">
+					<?php if ( is_singular( 'hs_course' ) ) : ?>
+						<a href="#ig-single-booking-widget" class="mdv-btn mdv-btn-gold"><?php esc_html_e( 'Book this course', 'mdv-safety' ); ?></a>
+					<?php else : ?>
+						<a href="<?php echo esc_url( get_permalink( $course_id ) ); ?>" class="mdv-btn mdv-btn-gold"><?php esc_html_e( 'Book this course', 'mdv-safety' ); ?></a>
+					<?php endif; ?>
+					<?php if ( ! is_user_logged_in() ) : ?>
+						<a href="<?php echo esc_url( add_query_arg( 'redirect_to', rawurlencode( get_permalink( $course_id ) ), $login_url ) ); ?>" class="mdv-btn mdv-btn-outline" style="background:#fff;"><?php esc_html_e( 'Sign in', 'mdv-safety' ); ?></a>
+					<?php endif; ?>
+				</div>
+			</div>
+			<div class="mdv-lesson-list">
+				<h4 style="margin:0 0 0.5rem;font-size:0.9rem;"><?php esc_html_e( 'Course Modules', 'mdv-safety' ); ?></h4>
+				<?php foreach ( (array) $lessons as $idx => $lesson ) : ?>
+					<div class="mdv-lesson-item" aria-disabled="true" style="cursor:default;opacity:0.8;">
+						<span><?php echo esc_html( ( $idx + 1 ) . '. ' . ( $lesson['title'] ?? '' ) ); ?></span>
+						<span style="font-size:0.78rem;color:var(--ig-muted-fg);"><?php echo esc_html( $lesson['duration'] ?? '' ); ?></span>
+					</div>
+				<?php endforeach; ?>
+			</div>
+		</div>
+	</div>
+	<?php
+	return ob_get_clean();
+}
+
+/**
  * Business Manager Account & Employee Database Portal (+ /businesses Features)
  */
 function mdv_render_business_portal( $args = array() ) {
@@ -141,155 +196,30 @@ function mdv_render_business_portal( $args = array() ) {
 	<section class="ig-page-hero">
 		<div class="mdv-container">
 			<p class="ig-eyebrow"><?php echo esc_html( $a['hero_kicker'] ); ?></p>
-			<h1 style="font-size:clamp(2.1rem,3.8vw,3rem);font-weight:800;margin:0.5rem 0 0.65rem;"><?php echo esc_html( $a['hero_title'] ); ?></h1>
-			<p style="font-size:1.05rem;color:var(--ig-muted-fg);max-width:40rem;margin:0;"><?php echo esc_html( $a['hero_sub'] ); ?></p>
+			<h1 class="ig-page-hero-title"><?php echo esc_html( $a['hero_title'] ); ?></h1>
+			<div class="ig-page-hero-sub"><?php echo esc_html( $a['hero_sub'] ); ?></div>
 		</div>
 	</section>
 
-	<section class="ig-section" style="padding-bottom:2rem;">
+	<section class="ig-section">
 		<div class="mdv-container">
-			<div class="ig-why-grid" style="margin-bottom:2rem;">
+			<div class="ig-why-grid" style="gap:1.25rem;">
 				<?php foreach ( $a['features'] as $feat ) : ?>
 					<div class="ig-card-surface ig-why-card">
-						<div class="ig-why-icon ig-gold-soft-icon"><?php echo mdv_icon( $feat['icon'] ?? 'users' ); ?></div>
-						<h3 style="font-size:1.05rem;font-weight:700;margin:0 0 0.4rem;"><?php echo esc_html( $feat['title'] ?? '' ); ?></h3>
-						<p style="font-size:0.875rem;color:var(--ig-muted-fg);margin:0;"><?php echo esc_html( $feat['desc'] ?? '' ); ?></p>
+						<div class="ig-gold-tile"><?php echo mdv_icon( $feat['icon'] ?? 'users' ); ?></div>
+						<h3 class="ig-feature-title"><?php echo esc_html( $feat['title'] ?? '' ); ?></h3>
+						<p class="ig-feature-desc"><?php echo esc_html( $feat['desc'] ?? '' ); ?></p>
 					</div>
 				<?php endforeach; ?>
 			</div>
-			<div style="display:flex;flex-wrap:wrap;gap:0.75rem;">
-				<a href="#mdv-portal-workspace" class="mdv-btn mdv-btn-primary"><?php echo esc_html( $a['cta1_text'] ); ?></a>
-				<a href="#mdv-portal-workspace" class="mdv-btn mdv-btn-outline"><?php echo esc_html( $a['cta2_text'] ); ?></a>
+			<div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-top:3.5rem;">
+				<a href="<?php echo esc_url( $is_logged_in ? mdv_account_url_for_user( $current_user ) : add_query_arg( 'tab', 'business', home_url( '/login/' ) ) ); ?>" class="mdv-btn mdv-btn-primary"><?php echo esc_html( $a['cta1_text'] ); ?></a>
+				<a href="<?php echo esc_url( home_url( '/business/' ) ); ?>" class="mdv-btn mdv-btn-outline"><?php echo esc_html( $a['cta2_text'] ); ?></a>
 				<a href="<?php echo esc_url( home_url( '/contact/' ) ); ?>" class="mdv-btn mdv-btn-outline"><?php echo esc_html( $a['cta3_text'] ); ?></a>
 			</div>
 		</div>
 	</section>
 
-	<section class="mdv-container" id="mdv-portal-workspace" style="padding-top:1.5rem;padding-bottom:5rem;">
-		<?php if ( ! $is_logged_in ) : ?>
-			<div class="mdv-two-col">
-				<div class="ig-card-surface" style="padding:1.75rem;">
-					<h2 style="font-size:1.35rem;margin-bottom:0.4rem;"><?php esc_html_e( 'Create Business Manager Account', 'mdv-safety' ); ?></h2>
-					<p style="font-size:0.875rem;color:var(--ig-muted-fg);margin:0 0 1.25rem;"><?php esc_html_e( 'Register your company to add employees, assign Health & Safety courses, and monitor quiz certifications.', 'mdv-safety' ); ?></p>
-					<form onsubmit="return window.mdvRegisterCompany(event, this)">
-						<label class="mdv-label"><?php esc_html_e( 'Company Name', 'mdv-safety' ); ?>
-							<input type="text" name="company_name" required class="mdv-input" placeholder="Valletta Logistics Ltd">
-						</label>
-						<label class="mdv-label"><?php esc_html_e( 'Manager Full Name', 'mdv-safety' ); ?>
-							<input type="text" name="manager_name" required class="mdv-input" placeholder="Matteo Borg">
-						</label>
-						<label class="mdv-label"><?php esc_html_e( 'Work Email', 'mdv-safety' ); ?>
-							<input type="email" name="email" required class="mdv-input" placeholder="matteo@company.com">
-						</label>
-						<label class="mdv-label"><?php esc_html_e( 'Password', 'mdv-safety' ); ?>
-							<input type="password" name="password" required class="mdv-input" minlength="8">
-						</label>
-						<button type="submit" class="mdv-btn mdv-btn-gold" style="width:100%;margin-top:0.5rem;"><?php esc_html_e( 'Register Company Account', 'mdv-safety' ); ?></button>
-					</form>
-				</div>
-				<div class="ig-card-surface" style="padding:1.75rem;">
-					<h2 style="font-size:1.35rem;margin-bottom:0.4rem;"><?php esc_html_e( 'Existing Manager or Employee Sign In', 'mdv-safety' ); ?></h2>
-					<p style="font-size:0.875rem;color:var(--ig-muted-fg);margin:0 0 1.25rem;"><?php esc_html_e( 'Sign in with your corporate credentials to access employee rosters and training progress.', 'mdv-safety' ); ?></p>
-					<?php wp_login_form( array( 'redirect' => get_permalink() ) ); ?>
-				</div>
-			</div>
-		<?php else :
-			$employees = get_users( array(
-				'meta_key'   => 'mdv_manager_id',
-				'meta_value' => $current_user->ID,
-			) );
-			global $wpdb;
-			?>
-			<div class="ig-card-surface" style="padding:1.5rem;margin-bottom:1.5rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;">
-				<div>
-					<span style="font-size:0.78rem;color:var(--ig-muted-fg);"><?php esc_html_e( 'Company Database', 'mdv-safety' ); ?></span>
-					<h2 style="font-size:1.35rem;margin:4px 0 0;"><?php echo esc_html( $company_name ?: $current_user->display_name ); ?></h2>
-				</div>
-				<span style="font-size:0.9rem;font-variant-numeric:tabular-nums;"><strong><?php echo count( $employees ); ?></strong> <?php esc_html_e( 'Registered Employees', 'mdv-safety' ); ?></span>
-			</div>
-
-			<div class="mdv-two-col" style="margin-bottom:1.75rem;">
-				<div class="ig-card-surface" style="padding:1.5rem;">
-					<h3 style="font-size:1.125rem;margin-bottom:1rem;"><?php esc_html_e( 'Add Employee to Company Database', 'mdv-safety' ); ?></h3>
-					<form onsubmit="return window.mdvAddEmployee(event, this)">
-						<label class="mdv-label"><?php esc_html_e( 'Employee Full Name', 'mdv-safety' ); ?>
-							<input type="text" name="name" required class="mdv-input" placeholder="Sarah Khan">
-						</label>
-						<label class="mdv-label"><?php esc_html_e( 'Employee Email', 'mdv-safety' ); ?>
-							<input type="email" name="email" required class="mdv-input" placeholder="sarah@company.com">
-						</label>
-						<label class="mdv-label"><?php esc_html_e( 'Department / Role', 'mdv-safety' ); ?>
-							<input type="text" name="department" class="mdv-input" placeholder="Operations">
-						</label>
-						<button type="submit" class="mdv-btn mdv-btn-primary" style="width:100%;margin-top:0.5rem;"><?php esc_html_e( 'Add Employee', 'mdv-safety' ); ?></button>
-					</form>
-				</div>
-
-				<div class="ig-card-surface" style="padding:1.5rem;">
-					<h3 style="font-size:1.125rem;margin-bottom:1rem;"><?php esc_html_e( 'Assign Training Course', 'mdv-safety' ); ?></h3>
-					<form onsubmit="return window.mdvAssignCourse(event, this)">
-						<label class="mdv-label"><?php esc_html_e( 'Select Employee', 'mdv-safety' ); ?>
-							<select name="employee_id" required class="mdv-input">
-								<?php foreach ( $employees as $emp ) : ?>
-									<option value="<?php echo intval( $emp->ID ); ?>"><?php echo esc_html( $emp->display_name . ' (' . $emp->user_email . ')' ); ?></option>
-								<?php endforeach; ?>
-							</select>
-						</label>
-						<label class="mdv-label"><?php esc_html_e( 'Select Course', 'mdv-safety' ); ?>
-							<select name="course_id" required class="mdv-input">
-								<?php foreach ( $courses as $c ) : ?>
-									<option value="<?php echo intval( $c->ID ); ?>"><?php echo esc_html( $c->post_title ); ?></option>
-								<?php endforeach; ?>
-							</select>
-						</label>
-						<button type="submit" class="mdv-btn mdv-btn-gold" style="width:100%;margin-top:0.5rem;"><?php esc_html_e( 'Assign Course & Notify', 'mdv-safety' ); ?></button>
-					</form>
-				</div>
-			</div>
-
-			<div class="ig-card-surface" style="padding:1.5rem;overflow-x:auto;">
-				<h3 style="font-size:1.125rem;margin-bottom:1rem;"><?php esc_html_e( 'Employee Progression & Quiz Status', 'mdv-safety' ); ?></h3>
-				<table class="mdv-table">
-					<thead>
-						<tr>
-							<th><?php esc_html_e( 'Employee', 'mdv-safety' ); ?></th>
-							<th><?php esc_html_e( 'Department', 'mdv-safety' ); ?></th>
-							<th><?php esc_html_e( 'Assigned Course', 'mdv-safety' ); ?></th>
-							<th><?php esc_html_e( 'Progress', 'mdv-safety' ); ?></th>
-							<th><?php esc_html_e( 'Quiz Result', 'mdv-safety' ); ?></th>
-						</tr>
-					</thead>
-					<tbody>
-						<?php if ( empty( $employees ) ) : ?>
-							<tr><td colspan="5" style="text-align:center;color:var(--ig-muted-fg);"><?php esc_html_e( 'No employees added yet. Use the form above to add your team.', 'mdv-safety' ); ?></td></tr>
-						<?php else :
-							foreach ( $employees as $emp ) :
-								$assigned_list = get_user_meta( $emp->ID, 'mdv_assigned_courses', true );
-								if ( ! is_array( $assigned_list ) || empty( $assigned_list ) ) {
-									$single_id     = intval( get_user_meta( $emp->ID, 'mdv_assigned_course_id', true ) );
-									$assigned_list = $single_id ? array( $single_id ) : array();
-								}
-								$assigned_id = ! empty( $assigned_list ) ? intval( end( $assigned_list ) ) : 0;
-								$dept        = get_user_meta( $emp->ID, 'mdv_department', true ) ?: 'General';
-								$prog_row    = $assigned_id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}mdv_progress WHERE user_id = %d AND course_id = %d", $emp->ID, $assigned_id ), ARRAY_A ) : null;
-								$pct         = $prog_row ? intval( $prog_row['progress_percent'] ) : 0;
-								$passed      = $prog_row && intval( $prog_row['quiz_passed'] ) === 1;
-								?>
-								<tr>
-									<td><strong><?php echo esc_html( $emp->display_name ); ?></strong><br><span style="font-size:0.78rem;color:var(--ig-muted-fg);"><?php echo esc_html( $emp->user_email ); ?></span></td>
-									<td><?php echo esc_html( $dept ); ?></td>
-									<td><?php echo $assigned_id ? esc_html( get_the_title( $assigned_id ) ) : esc_html__( 'Not Assigned', 'mdv-safety' ); ?></td>
-									<td style="font-variant-numeric:tabular-nums;"><?php echo intval( $pct ); ?>%</td>
-									<td><?php echo $passed ? esc_html__( 'Passed', 'mdv-safety' ) . ' (' . intval( $prog_row['quiz_score'] ) . '%)' : esc_html__( 'Pending', 'mdv-safety' ); ?></td>
-								</tr>
-								<?php
-							endforeach;
-						endif; ?>
-					</tbody>
-				</table>
-			</div>
-		<?php endif; ?>
-	</section>
 	<?php
 	return ob_get_clean();
 }
@@ -316,7 +246,7 @@ function mdv_render_hero_section( $args = array() ) {
 		'stat3_val'          => '98%',
 		'stat3_label'        => 'Satisfaction*',
 		'footnote'           => '*Placeholder figures — to be verified.',
-		'image'              => MDV_THEME_URI . '/assets/images/ig_hero_classroom.jpg',
+		'image'              => MDV_THEME_URI . '/assets/images/ig_hero_training.jpg',
 	) );
 	ob_start();
 	?>
@@ -368,12 +298,9 @@ function mdv_render_hero_section( $args = array() ) {
 			</select>
 			<select name="cat" aria-label="<?php esc_attr_e( 'Course category', 'mdv-safety' ); ?>">
 				<option value=""><?php esc_html_e( 'All categories', 'mdv-safety' ); ?></option>
-				<option value="FIRE SAFETY"><?php esc_html_e( 'Fire Safety', 'mdv-safety' ); ?></option>
-				<option value="FIRST AID"><?php esc_html_e( 'First Aid', 'mdv-safety' ); ?></option>
-				<option value="MANUAL HANDLING"><?php esc_html_e( 'Manual Handling', 'mdv-safety' ); ?></option>
-				<option value="RISK MANAGEMENT"><?php esc_html_e( 'Risk Management', 'mdv-safety' ); ?></option>
-				<option value="WORKPLACE SAFETY"><?php esc_html_e( 'Workplace Safety', 'mdv-safety' ); ?></option>
-				<option value="HEALTH & WELLBEING"><?php esc_html_e( 'Health & Wellbeing', 'mdv-safety' ); ?></option>
+				<?php foreach ( mdv_course_category_choices() as $cat_key => $cat_label ) : ?>
+					<option value="<?php echo esc_attr( $cat_key ); ?>"><?php echo esc_html( $cat_label ); ?></option>
+				<?php endforeach; ?>
 			</select>
 			<button type="submit" class="mdv-btn mdv-btn-gold"><?php esc_html_e( 'Search Courses', 'mdv-safety' ); ?></button>
 		</form>
@@ -388,7 +315,7 @@ add_shortcode( 'mdv_hero_section', function( $atts ) {
 		'subtitle' => 'Discover professional Health & Safety courses designed for individuals and businesses. Learn online, attend live sessions or train in person — all from one simple platform.',
 		'cta_text' => 'Explore Courses',
 		'cta_url'  => get_post_type_archive_link( 'hs_course' ) ?: home_url( '/courses/' ),
-		'image'    => MDV_THEME_URI . '/assets/images/ig_hero_classroom.jpg',
+		'image'    => MDV_THEME_URI . '/assets/images/ig_hero_training.jpg',
 	), $atts ) );
 } );
 
@@ -401,10 +328,10 @@ function mdv_render_training_formats( $args = array() ) {
 		'card1_img'      => MDV_THEME_URI . '/assets/images/ig_hero_classroom.jpg',
 		'card1_title'    => 'Face-to-Face Training',
 		'card1_desc'     => 'Practical, instructor-led training delivered in person.',
-		'card2_img'      => MDV_THEME_URI . '/assets/images/ig_live_online_webinar.jpg',
+		'card2_img'      => MDV_THEME_URI . '/assets/images/ig_online.jpg',
 		'card2_title'    => 'Live Online Training',
 		'card2_desc'     => 'Join interactive training sessions from wherever you are.',
-		'card3_img'      => MDV_THEME_URI . '/assets/images/course_online_learning.jpg',
+		'card3_img'      => MDV_THEME_URI . '/assets/images/ig_recorded.jpg',
 		'card3_title'    => 'Pre-Recorded Training',
 		'card3_desc'     => 'Learn at your own pace, whenever it suits you.',
 	) );
@@ -479,7 +406,7 @@ function mdv_render_course_catalog( $args = array() ) {
 	?>
 	<section class="ig-section ig-section-secondary">
 		<div class="mdv-container">
-			<div class="ig-section-header" style="margin-bottom:1.75rem;">
+			<div class="ig-section-header">
 				<p class="ig-eyebrow"><?php echo esc_html( $a['section_kicker'] ); ?></p>
 				<h2 class="ig-section-title"><?php echo esc_html( $a['section_title'] ); ?></h2>
 				<p class="ig-section-sub"><?php echo esc_html( $a['section_sub'] ); ?></p>
@@ -715,7 +642,10 @@ function mdv_render_testimonials_logos( $args = array() ) {
 			<?php foreach ( $slides as $idx => $sl ) : ?>
 				<div class="ig-testimonial-slide" <?php echo 0 === $idx ? '' : 'hidden'; ?>>
 					<blockquote class="ig-quote-text"><?php echo esc_html( $sl['quote'] ?? '' ); ?></blockquote>
-					<p style="font-size:0.85rem;color:var(--ig-muted-fg);margin:0;"><?php echo esc_html( $sl['author'] ?? '' ); ?></p>
+					<?php
+					$author_parts = array_map( 'trim', explode( '·', (string) ( $sl['author'] ?? '' ), 2 ) );
+					?>
+					<p class="ig-quote-author"><?php echo esc_html( $author_parts[0] ); ?><?php if ( ! empty( $author_parts[1] ) ) : ?> <span>· <?php echo esc_html( $author_parts[1] ); ?></span><?php endif; ?></p>
 				</div>
 			<?php endforeach; ?>
 			<?php if ( count( $slides ) > 1 ) : ?>
@@ -768,9 +698,9 @@ function mdv_render_faq_accordion( $args = array() ) {
 	) );
 	ob_start();
 	?>
-	<section id="faqs" class="ig-section" style="padding-bottom:3rem;">
+	<section id="faqs" class="ig-section">
 		<div class="mdv-container">
-			<div class="ig-section-header" style="margin-bottom:1.75rem;">
+			<div class="ig-section-header">
 				<p class="ig-eyebrow"><?php echo esc_html( $a['kicker'] ); ?></p>
 				<h2 class="ig-section-title"><?php echo esc_html( $a['title'] ); ?></h2>
 			</div>
@@ -794,15 +724,15 @@ function mdv_render_faq_accordion( $args = array() ) {
 		</div>
 	</section>
 
-	<section style="padding:1rem 0 5.5rem;">
+	<section style="padding:0 0 6rem;">
 		<div class="mdv-container">
 			<div class="ig-cta-banner">
 				<div style="color:var(--ig-gold);display:inline-flex;justify-content:center;">
 					<?php echo str_replace( 'width="20" height="20"', 'width="40" height="40"', mdv_icon( 'badge-check' ) ); ?>
 				</div>
 				<h2><?php echo esc_html( $a['cta_title'] ); ?></h2>
-				<p style="color:oklch(97% 0.01 255 / 0.8);font-size:1rem;max-width:34rem;margin:0 auto 1.75rem;"><?php echo esc_html( $a['cta_sub'] ); ?></p>
-				<div style="display:flex;justify-content:center;flex-wrap:wrap;gap:0.75rem;">
+				<p style="color:oklch(97% 0.01 255 / 0.75);font-size:1rem;line-height:1.5rem;max-width:32rem;margin:0.75rem auto 0;"><?php echo esc_html( $a['cta_sub'] ); ?></p>
+				<div style="display:flex;justify-content:center;flex-wrap:wrap;gap:0.75rem;margin-top:2rem;">
 					<a href="<?php echo esc_url( get_post_type_archive_link( 'hs_course' ) ?: home_url( '/courses/' ) ); ?>" class="mdv-btn mdv-btn-gold"><?php esc_html_e( 'Browse Courses', 'mdv-safety' ); ?></a>
 					<a href="<?php echo esc_url( home_url( '/contact/' ) ); ?>" class="mdv-btn ig-btn-ghost-light"><?php esc_html_e( 'Contact Our Team', 'mdv-safety' ); ?></a>
 				</div>
@@ -834,22 +764,15 @@ function mdv_render_course_catalogue_section( $args = array() ) {
 		'post_status'    => 'publish',
 	) );
 
-	$categories = array(
-		'FIRE SAFETY'        => __( 'Fire Safety', 'mdv-safety' ),
-		'FIRST AID'          => __( 'First Aid', 'mdv-safety' ),
-		'MANUAL HANDLING'    => __( 'Manual Handling', 'mdv-safety' ),
-		'RISK MANAGEMENT'    => __( 'Risk Management', 'mdv-safety' ),
-		'WORKPLACE SAFETY'   => __( 'Workplace Safety', 'mdv-safety' ),
-		'HEALTH & WELLBEING' => __( 'Health & Wellbeing', 'mdv-safety' ),
-	);
+	$categories = mdv_course_category_choices();
 
 	ob_start();
 	?>
 	<section class="ig-page-hero">
 		<div class="mdv-container">
 			<p class="ig-eyebrow"><?php echo esc_html( $a['hero_kicker'] ); ?></p>
-			<h1 style="font-size:clamp(2.1rem,3.8vw,3rem);font-weight:800;margin:0.5rem 0 0.65rem;"><?php echo esc_html( $a['hero_title'] ); ?></h1>
-			<p style="font-size:1.05rem;color:var(--ig-muted-fg);max-width:40rem;margin:0;"><?php echo esc_html( $a['hero_sub'] ); ?></p>
+			<h1 class="ig-page-hero-title"><?php echo esc_html( $a['hero_title'] ); ?></h1>
+			<div class="ig-page-hero-sub"><?php echo esc_html( $a['hero_sub'] ); ?></div>
 		</div>
 	</section>
 
@@ -903,7 +826,7 @@ function mdv_render_course_catalogue_section( $args = array() ) {
 				</div>
 
 				<div class="ig-filter-group">
-					<h4><?php esc_html_e( 'Max price:', 'mdv-safety' ); ?> &euro;<span id="ig-price-val">200</span></h4>
+					<h4><?php esc_html_e( 'Max price:', 'mdv-safety' ); ?> <?php echo esc_html( mdv_currency_symbol() ); ?><span id="ig-price-val">200</span></h4>
 					<input type="range" id="ig-filter-price" min="20" max="200" step="5" value="200" style="width:100%;accent-color:var(--ig-primary);">
 				</div>
 
@@ -942,7 +865,7 @@ function mdv_render_course_catalogue_section( $args = array() ) {
 				<?php else : ?>
 					<div class="ig-card-surface" style="padding:2.5rem;text-align:center;">
 						<p style="color:var(--ig-muted-fg);margin:0 0 1rem;"><?php esc_html_e( 'No courses found yet.', 'mdv-safety' ); ?></p>
-						<a href="<?php echo esc_url( admin_url( 'themes.php?page=mdv-theme-setup' ) ); ?>" class="mdv-btn mdv-btn-primary"><?php esc_html_e( 'Run Theme Starter Setup', 'mdv-safety' ); ?></a>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=mdv-theme-setup' ) ); ?>" class="mdv-btn mdv-btn-primary"><?php esc_html_e( 'Run Theme Starter Setup', 'mdv-safety' ); ?></a>
 					</div>
 				<?php endif; ?>
 			</div>
@@ -960,15 +883,15 @@ function mdv_render_about_page( $args = array() ) {
 			'photo'    => '',
 			'name'     => 'Ismay Gambin, MBA',
 			'role'     => 'Founder | I&G Academy – Initiative to Grow',
-			'bio'      => "With over 30 years of experience in leadership, management, occupational health and safety, and education, Ismay Gambin is passionate about empowering people through knowledge and lifelong learning.\nHolding an MBA and qualifications in occupational health and safety, workplace psychology and industrial relations, she combines extensive practical experience with a people-focused approach to professional development.",
-			'quote'    => '"Take the Initiative. Embrace Growth."',
+			'bio'      => "With over 30 years of experience in leadership, management, occupational health and safety, and education, Ismay Gambin is passionate about empowering people through knowledge and lifelong learning.\nHolding an MBA and qualifications in occupational health and safety, workplace psychology and industrial relations, she combines extensive practical experience with a people-focused approach to professional development.\nAs Founder of I&G Academy, Ismay is committed to making learning accessible and meaningful, helping individuals and organisations develop skills, build confidence and reach their full potential.",
+			'quote'    => '“Take the Initiative. Embrace Growth.”',
 		),
 		array(
 			'initials' => 'GB',
 			'photo'    => '',
 			'name'     => 'Greta Bondin',
 			'role'     => 'Co-Founder | I&G Academy – Initiative to Grow',
-			'bio'      => "With over 30 years of experience in administration, HR, business operations and project coordination, Greta Bondin brings extensive professional knowledge and organisational expertise to I&G Academy.\nAs Co-Founder, Greta oversees the Academy's administration and daily operations, ensuring a professional and welcoming experience for learners and trainers alike.",
+			'bio'      => "With over 30 years of experience in administration, HR, business operations and project coordination, Greta Bondin brings extensive professional knowledge and organisational expertise to I&G Academy.\nShe holds a BA in Management, alongside qualifications in payroll, HR administration, employment law, GDPR, and coaching and mentoring.\nAs Co-Founder, Greta oversees the Academy's administration and daily operations, ensuring a professional and welcoming experience for learners and trainers alike.\nPassionate about continuous development, she believes in creating opportunities for individuals to build confidence, develop their skills and achieve their professional goals.",
 			'quote'    => '',
 		),
 	);
@@ -985,13 +908,13 @@ function mdv_render_about_page( $args = array() ) {
 		'hero_sub'        => 'We believe great training changes workplaces. I&G Training Academy brings professional Health & Safety learning together in one modern, simple platform.',
 		'story_kicker'    => 'OUR STORY',
 		'story_title'     => 'I&G Academy – Initiative to Grow',
-		'story_image'     => MDV_THEME_URI . '/assets/images/course_fire_marshal.jpg',
-		'story_body'      => "I&G Academy – Initiative to Grow was founded by Ismay Gambin and Greta Bondin, two professionals who share a passion for learning, personal development and empowering others.\nWith over 30 years of professional experience each, Ismay and Greta bring together extensive knowledge and expertise in leadership, management, occupational health and safety, education, human resources and business administration.\nOur mission is simple: to inspire people to take the initiative, embrace opportunities and grow with confidence.",
+		'story_image'     => MDV_THEME_URI . '/assets/images/ig_fire_safety.jpg',
+		'story_body'      => "I&G Academy – Initiative to Grow was founded by Ismay Gambin and Greta Bondin, two professionals who share a passion for learning, personal development and empowering others.\nWith over 30 years of professional experience each, Ismay and Greta bring together extensive knowledge and expertise in leadership, management, occupational health and safety, education, human resources and business administration.\nCombining their diverse backgrounds, qualifications and practical experience, they created I&G Academy with a shared vision: to make learning accessible, engaging and meaningful, providing individuals and organisations with opportunities to develop skills, build confidence and reach their full potential.\nAt I&G Academy, we believe that growth begins with initiative and that learning is a lifelong journey. We are committed to creating a welcoming and professional learning environment where knowledge is shared, potential is nurtured and personal and professional development is encouraged.\nOur mission is simple: to inspire people to take the initiative, embrace opportunities and grow with confidence.",
 		'story_tagline'   => 'Take the Initiative. Embrace Growth.',
 		'story_cta_text'  => 'Explore courses',
 		'mission_kicker'  => 'MISSION STATEMENT',
 		'mission_title'   => 'Our mission',
-		'mission_body'    => "Our mission is to empower adults to take initiative in their personal and professional development by providing accessible, relevant and high-quality training that enhances their knowledge, skills, confidence and career opportunities.\nThrough practical learning, professional guidance and a learner-centred approach, we strive to understand and respond to the needs of individuals, employers and the wider community.\nWe aim to build lasting relationships based on trust, integrity, effective communication and customer satisfaction, while continuously improving our services and maintaining high professional standards.",
+		'mission_body'    => "Our mission is to empower adults to take initiative in their personal and professional development by providing accessible, relevant and high-quality training that enhances their knowledge, skills, confidence and career opportunities.\nThrough practical learning, professional guidance and a learner-centred approach, we strive to understand and respond to the needs of individuals, employers and the wider community. We are committed to delivering valuable training solutions that address real workplace and professional challenges, support career progression and contribute to developing a competent, adaptable and safety-conscious workforce.\nWe aim to build lasting relationships based on trust, integrity, effective communication and customer satisfaction, while continuously improving our services and maintaining high professional standards.",
 		'founders_kicker' => 'MEET THE FOUNDERS',
 		'founders_title'  => 'The people behind I&G',
 		'founders'        => $default_founders,
@@ -1005,86 +928,91 @@ function mdv_render_about_page( $args = array() ) {
 	<section class="ig-page-hero">
 		<div class="mdv-container">
 			<p class="ig-eyebrow"><?php echo esc_html( $a['hero_kicker'] ); ?></p>
-			<h1 style="font-size:clamp(2.1rem,3.8vw,3rem);font-weight:800;margin:0.5rem 0 0.65rem;"><?php echo esc_html( $a['hero_title'] ); ?></h1>
-			<p style="font-size:1.05rem;color:var(--ig-muted-fg);max-width:40rem;margin:0;"><?php echo esc_html( $a['hero_sub'] ); ?></p>
+			<h1 class="ig-page-hero-title"><?php echo esc_html( $a['hero_title'] ); ?></h1>
+			<div class="ig-page-hero-sub"><?php echo esc_html( $a['hero_sub'] ); ?></div>
 		</div>
 	</section>
 
-	<section class="ig-section">
-		<div class="mdv-container mdv-two-col" style="align-items:center;gap:3rem;">
-			<div style="border-radius:var(--ig-radius-2xl);overflow:hidden;box-shadow:var(--ig-shadow-lift);aspect-ratio:4/3;">
-				<img src="<?php echo esc_url( $a['story_image'] ); ?>" alt="<?php echo esc_attr( $a['story_title'] ); ?>" style="width:100%;height:100%;object-fit:cover;display:block;">
-			</div>
+	<section class="ig-section-lg">
+		<div class="mdv-container ig-about-story">
+			<img class="ig-about-story-img" src="<?php echo esc_url( $a['story_image'] ); ?>" alt="<?php echo esc_attr( $a['story_title'] ); ?>">
 			<div>
 				<p class="ig-eyebrow"><?php echo esc_html( $a['story_kicker'] ); ?></p>
-				<h2 class="ig-section-title" style="font-size:clamp(1.65rem,2.8vw,2.1rem);"><?php echo esc_html( $a['story_title'] ); ?></h2>
-				<?php foreach ( array_filter( array_map( 'trim', explode( "\n", (string) $a['story_body'] ) ) ) as $para ) : ?>
-					<p style="color:var(--ig-muted-fg);"><?php echo esc_html( $para ); ?></p>
-				<?php endforeach; ?>
+				<h2 class="ig-h2-3xl"><?php echo esc_html( $a['story_title'] ); ?></h2>
+				<div class="ig-prose-muted" style="margin-top:1rem;">
+					<?php foreach ( array_filter( array_map( 'trim', explode( "\n", (string) $a['story_body'] ) ) ) as $para ) : ?>
+						<p><?php echo esc_html( $para ); ?></p>
+					<?php endforeach; ?>
+				</div>
 				<?php if ( ! empty( $a['story_tagline'] ) ) : ?>
-					<p style="font-style:italic;font-weight:700;color:var(--ig-primary);margin-bottom:1.25rem;"><?php echo esc_html( $a['story_tagline'] ); ?></p>
+					<p class="ig-tagline"><?php echo esc_html( $a['story_tagline'] ); ?></p>
 				<?php endif; ?>
-				<a href="<?php echo esc_url( $courses_url ); ?>" class="mdv-btn mdv-btn-primary"><?php echo esc_html( $a['story_cta_text'] ); ?></a>
+				<a href="<?php echo esc_url( $courses_url ); ?>" class="mdv-btn mdv-btn-primary" style="margin-top:2rem;"><?php echo esc_html( $a['story_cta_text'] ); ?></a>
 			</div>
 		</div>
 	</section>
 
-	<section class="ig-section ig-section-secondary">
+	<section class="ig-section-lg ig-section-secondary">
 		<div class="mdv-container">
-			<div style="max-width:46rem;margin:0 auto;">
+			<div class="ig-section-head">
 				<p class="ig-eyebrow"><?php echo esc_html( $a['mission_kicker'] ); ?></p>
-				<h2 class="ig-section-title"><?php echo esc_html( $a['mission_title'] ); ?></h2>
+				<h2 class="ig-h2-4xl"><?php echo esc_html( $a['mission_title'] ); ?></h2>
+			</div>
+			<div class="ig-prose-muted" style="max-width:48rem;margin:0 auto;--ig-prose-gap:1.25rem;">
 				<?php foreach ( array_filter( array_map( 'trim', explode( "\n", (string) $a['mission_body'] ) ) ) as $para ) : ?>
-					<p style="color:var(--ig-muted-fg);"><?php echo esc_html( $para ); ?></p>
+					<p><?php echo esc_html( $para ); ?></p>
 				<?php endforeach; ?>
 			</div>
 		</div>
 	</section>
 
-	<section class="ig-section">
+	<section class="ig-section-lg">
 		<div class="mdv-container">
-			<div class="ig-section-header">
+			<div class="ig-section-head">
 				<p class="ig-eyebrow"><?php echo esc_html( $a['founders_kicker'] ); ?></p>
-				<h2 class="ig-section-title"><?php echo esc_html( $a['founders_title'] ); ?></h2>
+				<h2 class="ig-h2-4xl"><?php echo esc_html( $a['founders_title'] ); ?></h2>
 			</div>
-			<div class="mdv-two-col">
+			<div class="ig-founders-grid">
 				<?php foreach ( $a['founders'] as $f ) : ?>
-					<div class="ig-card-surface" style="padding:1.75rem;">
-						<div style="display:flex;align-items:center;gap:1rem;padding-bottom:1rem;margin-bottom:1rem;border-bottom:1px solid var(--ig-border);">
+					<article class="ig-card-surface ig-founder-card">
+						<div style="display:flex;align-items:center;gap:1rem;">
 							<?php if ( ! empty( $f['photo'] ) ) : ?>
-								<img src="<?php echo esc_url( $f['photo'] ); ?>" alt="<?php echo esc_attr( $f['name'] ?? '' ); ?>" style="width:3rem;height:3rem;border-radius:9999px;object-fit:cover;">
+								<img class="ig-founder-avatar" src="<?php echo esc_url( $f['photo'] ); ?>" alt="<?php echo esc_attr( $f['name'] ?? '' ); ?>" style="object-fit:cover;">
 							<?php else : ?>
-								<span class="ig-avatar-circle ig-avatar-navy"><?php echo esc_html( $f['initials'] ?? 'IG' ); ?></span>
+								<div class="ig-founder-avatar"><?php echo esc_html( $f['initials'] ?? 'IG' ); ?></div>
 							<?php endif; ?>
-							<div>
-								<h3 style="font-size:1.1rem;margin:0;"><?php echo esc_html( $f['name'] ?? '' ); ?></h3>
-								<span style="font-size:0.82rem;font-weight:600;color:var(--ig-gold-deep);"><?php echo esc_html( $f['role'] ?? '' ); ?></span>
+							<div style="min-width:0;">
+								<h3 class="ig-founder-name"><?php echo esc_html( $f['name'] ?? '' ); ?></h3>
+								<p class="ig-founder-role"><?php echo esc_html( $f['role'] ?? '' ); ?></p>
 							</div>
 						</div>
-						<?php foreach ( array_filter( array_map( 'trim', explode( "\n", (string) ( $f['bio'] ?? '' ) ) ) ) as $bp ) : ?>
-							<p style="font-size:0.9rem;color:var(--ig-muted-fg);"><?php echo esc_html( $bp ); ?></p>
-						<?php endforeach; ?>
+						<div class="ig-gold-rule" style="margin:1.25rem 0;"></div>
+						<div class="ig-prose-muted">
+							<?php foreach ( array_filter( array_map( 'trim', explode( "\n", (string) ( $f['bio'] ?? '' ) ) ) ) as $bp ) : ?>
+								<p><?php echo esc_html( $bp ); ?></p>
+							<?php endforeach; ?>
+						</div>
 						<?php if ( ! empty( $f['quote'] ) ) : ?>
-							<p style="font-size:0.9rem;font-weight:700;font-style:italic;color:var(--ig-primary);border-left:3px solid var(--ig-gold);padding-left:0.75rem;margin:1rem 0 0;"><?php echo esc_html( $f['quote'] ); ?></p>
+							<blockquote class="ig-founder-quote"><?php echo esc_html( $f['quote'] ); ?></blockquote>
 						<?php endif; ?>
-					</div>
+					</article>
 				<?php endforeach; ?>
 			</div>
 		</div>
 	</section>
 
-	<section class="ig-section" style="padding-top:0;">
+	<section class="ig-section-lg">
 		<div class="mdv-container">
-			<div class="ig-section-header">
+			<div class="ig-section-head">
 				<p class="ig-eyebrow"><?php echo esc_html( $a['values_kicker'] ); ?></p>
-				<h2 class="ig-section-title"><?php echo esc_html( $a['values_title'] ); ?></h2>
+				<h2 class="ig-h2-4xl"><?php echo esc_html( $a['values_title'] ); ?></h2>
 			</div>
-			<div class="ig-why-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));">
+			<div class="ig-values-grid">
 				<?php foreach ( $a['values'] as $val ) : ?>
-					<div class="ig-card-surface ig-why-card">
-						<div class="ig-why-icon ig-gold-soft-icon"><?php echo mdv_icon( $val['icon'] ?? 'shield-check' ); ?></div>
-						<h3 style="font-size:1rem;margin-bottom:0.35rem;"><?php echo esc_html( $val['title'] ?? '' ); ?></h3>
-						<p style="font-size:0.85rem;color:var(--ig-muted-fg);margin:0;"><?php echo esc_html( $val['desc'] ?? '' ); ?></p>
+					<div class="ig-card-surface" style="padding:1.5rem;">
+						<span class="ig-value-icon"><?php echo mdv_icon( $val['icon'] ?? 'shield-check' ); ?></span>
+						<h3 class="ig-feature-title"><?php echo esc_html( $val['title'] ?? '' ); ?></h3>
+						<p class="ig-feature-desc"><?php echo esc_html( $val['desc'] ?? '' ); ?></p>
 					</div>
 				<?php endforeach; ?>
 			</div>
@@ -1114,73 +1042,71 @@ function mdv_render_contact_page( $args = array() ) {
 	<section class="ig-page-hero">
 		<div class="mdv-container">
 			<p class="ig-eyebrow"><?php echo esc_html( $a['hero_kicker'] ); ?></p>
-			<h1 style="font-size:clamp(2.1rem,3.8vw,3rem);font-weight:800;margin:0.5rem 0 0.65rem;"><?php echo esc_html( $a['hero_title'] ); ?></h1>
-			<p style="font-size:1.05rem;color:var(--ig-muted-fg);max-width:40rem;margin:0;"><?php echo esc_html( $a['hero_sub'] ); ?></p>
+			<h1 class="ig-page-hero-title"><?php echo esc_html( $a['hero_title'] ); ?></h1>
+			<div class="ig-page-hero-sub"><?php echo esc_html( $a['hero_sub'] ); ?></div>
 		</div>
 	</section>
 
-	<section class="ig-section">
-		<div class="mdv-container mdv-single-layout">
-			<div class="ig-card-surface" style="padding:1.75rem;">
-				<form onsubmit="return window.mdvSubmitContact(event, this)">
-					<div class="mdv-two-col" style="gap:1rem;">
-						<label class="mdv-label"><?php esc_html_e( 'Name', 'mdv-safety' ); ?>
-							<input type="text" name="name" required class="mdv-input">
-						</label>
-						<label class="mdv-label"><?php esc_html_e( 'Email', 'mdv-safety' ); ?>
-							<input type="email" name="email" required class="mdv-input">
-						</label>
-					</div>
-					<div class="mdv-two-col" style="gap:1rem;">
-						<label class="mdv-label"><?php esc_html_e( 'Phone', 'mdv-safety' ); ?>
-							<input type="text" name="phone" class="mdv-input">
-						</label>
-						<label class="mdv-label"><?php esc_html_e( 'Enquiry type', 'mdv-safety' ); ?>
-							<select name="enquiry_type" class="mdv-input">
-								<option value="Course question"><?php esc_html_e( 'Course question', 'mdv-safety' ); ?></option>
-								<option value="Business / group training"><?php esc_html_e( 'Business / group training', 'mdv-safety' ); ?></option>
-								<option value="Certificates & receipts"><?php esc_html_e( 'Certificates & receipts', 'mdv-safety' ); ?></option>
-							</select>
-						</label>
-					</div>
-					<label class="mdv-label"><?php esc_html_e( 'Message', 'mdv-safety' ); ?>
-						<textarea name="message" rows="5" required class="mdv-input"></textarea>
-					</label>
-					<button type="submit" class="mdv-btn mdv-btn-gold"><?php echo esc_html( $a['btn_text'] ); ?></button>
-					<div id="ig-contact-status" style="margin-top:0.85rem;font-size:0.875rem;"></div>
-				</form>
-			</div>
+	<section class="ig-section-lg">
+		<div class="mdv-container ig-contact-grid">
+			<form class="ig-card-surface ig-contact-form" onsubmit="return window.mdvSubmitContact(event, this)">
+				<label class="ig-field-label"><?php esc_html_e( 'Name', 'mdv-safety' ); ?>
+					<input type="text" name="name" required class="ig-input-field">
+				</label>
+				<label class="ig-field-label"><?php esc_html_e( 'Email', 'mdv-safety' ); ?>
+					<input type="email" name="email" required class="ig-input-field">
+				</label>
+				<label class="ig-field-label"><?php esc_html_e( 'Phone', 'mdv-safety' ); ?>
+					<input type="tel" name="phone" class="ig-input-field">
+				</label>
+				<label class="ig-field-label"><?php esc_html_e( 'Enquiry type', 'mdv-safety' ); ?>
+					<select name="enquiry_type" class="ig-input-field">
+						<option value="Course question"><?php esc_html_e( 'Course question', 'mdv-safety' ); ?></option>
+						<option value="Business / group training"><?php esc_html_e( 'Business / group training', 'mdv-safety' ); ?></option>
+						<option value="On-site training"><?php esc_html_e( 'On-site training', 'mdv-safety' ); ?></option>
+						<option value="Other"><?php esc_html_e( 'Other', 'mdv-safety' ); ?></option>
+					</select>
+				</label>
+				<label class="ig-field-label ig-col-span-2"><?php esc_html_e( 'Message', 'mdv-safety' ); ?>
+					<textarea name="message" rows="5" required class="ig-input-field"></textarea>
+				</label>
+				<div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">
+					<label><?php esc_html_e( 'Website', 'mdv-safety' ); ?><input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+				</div>
+				<button type="submit" class="mdv-btn mdv-btn-gold ig-col-span-2" style="justify-self:start;"><?php echo esc_html( $a['btn_text'] ); ?></button>
+				<div id="ig-contact-status" class="ig-col-span-2" style="font-size:0.875rem;" aria-live="polite"></div>
+			</form>
 
-			<div style="display:grid;gap:0.85rem;">
-				<div class="ig-card-surface" style="padding:1.15rem 1.25rem;display:flex;align-items:center;gap:0.85rem;">
-					<span style="color:var(--ig-primary);"><?php echo mdv_icon( 'phone' ); ?></span>
-					<div><div style="font-size:0.75rem;color:var(--ig-muted-fg);"><?php esc_html_e( 'Phone', 'mdv-safety' ); ?></div><strong><?php echo esc_html( $a['phone'] ); ?></strong></div>
-				</div>
-				<div class="ig-card-surface" style="padding:1.15rem 1.25rem;display:flex;align-items:center;gap:0.85rem;">
-					<span style="color:var(--ig-primary);"><?php echo mdv_icon( 'mail' ); ?></span>
-					<div><div style="font-size:0.75rem;color:var(--ig-muted-fg);"><?php esc_html_e( 'Email', 'mdv-safety' ); ?></div><strong><?php echo esc_html( $a['email_primary'] ); ?></strong></div>
-				</div>
-				<div class="ig-card-surface" style="padding:1.15rem 1.25rem;display:flex;align-items:center;gap:0.85rem;">
-					<span style="color:var(--ig-primary);"><?php echo mdv_icon( 'mail' ); ?></span>
-					<div><div style="font-size:0.75rem;color:var(--ig-muted-fg);"><?php esc_html_e( 'Email (admin)', 'mdv-safety' ); ?></div><strong><?php echo esc_html( $a['email_admin'] ); ?></strong></div>
-				</div>
-				<div class="ig-card-surface" style="padding:1.15rem 1.25rem;display:flex;align-items:center;gap:0.85rem;">
-					<span style="color:var(--ig-primary);"><?php echo mdv_icon( 'map-pin' ); ?></span>
-					<div><div style="font-size:0.75rem;color:var(--ig-muted-fg);"><?php esc_html_e( 'Address', 'mdv-safety' ); ?></div><strong><?php echo esc_html( $a['address'] ); ?></strong></div>
-				</div>
+			<div style="display:flex;flex-direction:column;gap:1rem;">
+				<?php
+				$info = array(
+					array( 'phone', __( 'Phone', 'mdv-safety' ), $a['phone'], 'tel:' . preg_replace( '/[^0-9+]/', '', $a['phone'] ) ),
+					array( 'mail', __( 'Email', 'mdv-safety' ), $a['email_primary'], 'mailto:' . $a['email_primary'] ),
+					array( 'mail', __( 'Email (admin)', 'mdv-safety' ), $a['email_admin'], 'mailto:' . $a['email_admin'] ),
+					array( 'map-pin', __( 'Address', 'mdv-safety' ), $a['address'], 'https://maps.google.com/?q=' . rawurlencode( $a['map_query'] ) ),
+				);
+				foreach ( $info as $it ) : ?>
+					<div class="ig-card-surface ig-contact-card">
+						<span class="ig-contact-icon"><?php echo mdv_icon( $it[0] ); ?></span>
+						<div style="min-width:0;">
+							<p class="ig-contact-label"><?php echo esc_html( $it[1] ); ?></p>
+							<a class="ig-contact-value" href="<?php echo esc_url( $it[3] ); ?>"<?php echo 'map-pin' === $it[0] ? ' target="_blank" rel="noopener"' : ''; ?>><?php echo esc_html( $it[2] ); ?></a>
+						</div>
+					</div>
+				<?php endforeach; ?>
 			</div>
 		</div>
 	</section>
 
-	<section class="ig-section" style="padding-top:0;">
+	<section class="ig-section-lg">
 		<div class="mdv-container">
-			<div class="ig-section-header" style="margin-bottom:1.5rem;">
+			<div class="ig-section-head">
 				<p class="ig-eyebrow"><?php echo esc_html( $a['map_kicker'] ); ?></p>
-				<h2 class="ig-section-title"><?php echo esc_html( $a['map_title'] ); ?></h2>
-				<p class="ig-section-sub"><?php echo esc_html( $a['map_sub'] ); ?></p>
+				<h2 class="ig-h2-4xl"><?php echo esc_html( $a['map_title'] ); ?></h2>
+				<p style="margin:0.75rem 0 0;color:var(--ig-muted-fg);line-height:1.5rem;"><?php echo esc_html( $a['map_sub'] ); ?></p>
 			</div>
-			<div class="ig-card-surface" style="overflow:hidden;height:360px;">
-				<iframe title="<?php echo esc_attr( $a['map_title'] ); ?>" src="https://maps.google.com/maps?q=<?php echo rawurlencode( $a['map_query'] ); ?>&t=&z=15&ie=UTF8&iwloc=&output=embed" style="width:100%;height:100%;border:0;" loading="lazy"></iframe>
+			<div class="ig-card-surface" style="overflow:hidden;padding:0;">
+				<iframe title="<?php echo esc_attr( $a['map_title'] ); ?>" src="https://maps.google.com/maps?q=<?php echo rawurlencode( $a['map_query'] ); ?>&t=&z=15&ie=UTF8&iwloc=&output=embed" style="display:block;width:100%;height:26rem;border:0;" loading="lazy"></iframe>
 			</div>
 		</div>
 	</section>
@@ -1207,8 +1133,8 @@ function mdv_render_how_it_works_page( $args = array() ) {
 	<section class="ig-page-hero">
 		<div class="mdv-container">
 			<p class="ig-eyebrow"><?php echo esc_html( $a['hero_kicker'] ); ?></p>
-			<h1 style="font-size:clamp(2.1rem,3.8vw,3rem);font-weight:800;margin:0.5rem 0 0.65rem;"><?php echo esc_html( $a['hero_title'] ); ?></h1>
-			<p style="font-size:1.05rem;color:var(--ig-muted-fg);max-width:40rem;margin:0;"><?php echo esc_html( $a['hero_sub'] ); ?></p>
+			<h1 class="ig-page-hero-title"><?php echo esc_html( $a['hero_title'] ); ?></h1>
+			<div class="ig-page-hero-sub"><?php echo esc_html( $a['hero_sub'] ); ?></div>
 		</div>
 	</section>
 	<section class="ig-section">
@@ -1248,7 +1174,7 @@ function mdv_render_faqs_page( $args = array() ) {
 	$a = wp_parse_args( $args, array(
 		'hero_kicker'      => 'FAQS',
 		'hero_title'       => 'Frequently asked questions',
-		'hero_sub'         => 'Clear answers about booking, formats, certificates and team accounts.',
+		'hero_sub'         => '',
 		'faqs'             => $default_faqs,
 		'bottom_prompt'    => 'Still have a question?',
 		'bottom_link_text' => 'Contact our team.',
@@ -1258,9 +1184,9 @@ function mdv_render_faqs_page( $args = array() ) {
 	<section class="ig-page-hero">
 		<div class="mdv-container">
 			<p class="ig-eyebrow"><?php echo esc_html( $a['hero_kicker'] ); ?></p>
-			<h1 style="font-size:clamp(2.1rem,3.8vw,3rem);font-weight:800;margin:0.5rem 0 0.65rem;"><?php echo esc_html( $a['hero_title'] ); ?></h1>
+			<h1 class="ig-page-hero-title"><?php echo esc_html( $a['hero_title'] ); ?></h1>
 			<?php if ( ! empty( $a['hero_sub'] ) ) : ?>
-				<p style="font-size:1.05rem;color:var(--ig-muted-fg);max-width:40rem;margin:0;"><?php echo esc_html( $a['hero_sub'] ); ?></p>
+				<div class="ig-page-hero-sub"><?php echo esc_html( $a['hero_sub'] ); ?></div>
 			<?php endif; ?>
 		</div>
 	</section>
@@ -1286,7 +1212,12 @@ function mdv_render_faqs_page( $args = array() ) {
 
 function mdv_render_login_page( $args = array() ) {
 	if ( is_user_logged_in() ) {
-		return mdv_render_business_portal();
+		$u = wp_get_current_user();
+		return '<section class="ig-hero-wrap" style="padding:4rem 0 6rem;"><div class="mdv-container" style="max-width:28rem;"><div class="ig-card-surface" style="padding:2rem;text-align:center;"><p style="margin:0 0 1rem;">' . esc_html( sprintf( __( 'Signed in as %s', 'mdv-safety' ), $u->display_name ) ) . '</p><a class="mdv-btn mdv-btn-primary" href="' . esc_url( mdv_account_url_for_user( $u ) ) . '">' . esc_html__( 'Go to my dashboard', 'mdv-safety' ) . '</a></div></div></section>';
+	}
+	$view = isset( $_GET['view'] ) ? sanitize_key( $_GET['view'] ) : '';
+	if ( in_array( $view, array( 'forgot', 'reset' ), true ) && function_exists( 'mdv_auth_forgot_reset_html' ) ) {
+		return mdv_auth_forgot_reset_html( $view );
 	}
 	$a = wp_parse_args( $args, array(
 		'login_label'    => 'Login',
@@ -1308,8 +1239,9 @@ function mdv_render_login_page( $args = array() ) {
 					<button type="button" class="mdv-filter-tab" data-tab="business" style="flex:1;border:none;background:transparent;"><?php echo esc_html( $a['business_label'] ); ?></button>
 				</div>
 
+				<?php echo function_exists( 'mdv_auth_notice_html' ) ? mdv_auth_notice_html() : ''; ?>
 				<div id="ig-auth-login">
-					<?php wp_login_form( array( 'redirect' => home_url( '/business-portal/' ) ) ); ?>
+					<?php echo mdv_auth_login_form_html(); ?>
 				</div>
 
 				<div id="ig-auth-register" hidden>
@@ -1357,7 +1289,10 @@ function mdv_render_login_page( $args = array() ) {
 
 add_shortcode( 'mdv_course_player', function( $atts ) {
 	$a = shortcode_atts( array( 'course_id' => 0 ), $atts );
-	$course_id = intval( $a['course_id'] );
+	$course_id = isset( $_GET['course'] ) ? intval( $_GET['course'] ) : intval( $a['course_id'] );
+	if ( $course_id && 'hs_course' !== get_post_type( $course_id ) ) {
+		$course_id = 0;
+	}
 	if ( ! $course_id ) {
 		$found = get_posts( array(
 			'post_type'      => 'hs_course',

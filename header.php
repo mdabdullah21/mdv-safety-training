@@ -34,7 +34,7 @@ if ( function_exists( 'elementor_theme_do_location' ) && elementor_theme_do_loca
 				if ( has_custom_logo() ) {
 					the_custom_logo();
 				} else {
-					echo mdv_brand_logo_svg( 52 );
+					echo mdv_brand_logo_svg( 56 );
 				}
 				?>
 			</a>

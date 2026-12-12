@@ -21,6 +21,7 @@ function mdv_register_course_cpt() {
 		'has_archive'  => true,
 		'rewrite'      => array( 'slug' => 'courses' ),
 		'menu_icon'    => 'dashicons-shield',
+		'show_in_menu' => false, // Lives under I&G Academy (inc/admin-menu.php).
 		'supports'     => array( 'title', 'editor', 'thumbnail', 'excerpt', 'elementor' ),
 		'show_in_rest' => true,
 	) );
@@ -44,7 +45,7 @@ function mdv_render_course_meta_box( $post ) {
 	$format        = get_post_meta( $post->ID, '_mdv_format', true ) ?: 'face_to_face';
 	$category      = get_post_meta( $post->ID, '_mdv_category', true ) ?: 'FIRE SAFETY';
 	$level         = get_post_meta( $post->ID, '_mdv_level', true ) ?: 'Introductory';
-	$price         = get_post_meta( $post->ID, '_mdv_price', true ) ?: '95';
+	$price         = get_post_meta( $post->ID, '_mdv_price', true );
 	$duration      = get_post_meta( $post->ID, '_mdv_duration', true ) ?: 'Half day (4 hrs)';
 	$availability  = get_post_meta( $post->ID, '_mdv_availability', true ) ?: '19 spaces · 3 dates';
 	$accreditation = get_post_meta( $post->ID, '_mdv_accreditation', true ) ?: 'OHSA Malta Accredited';
@@ -52,11 +53,11 @@ function mdv_render_course_meta_box( $post ) {
 	$outcomes      = get_post_meta( $post->ID, '_mdv_outcomes', true ) ?: "Understand key workplace hazards and legal duties\nFollow emergency and evacuation procedures\nUse safety equipment safely and responsibly\nCarry out basic workplace risk checks";
 	$meeting_url   = get_post_meta( $post->ID, '_mdv_meeting_url', true ) ?: 'https://meet.igacademy.mt/live-room';
 	$sessions      = get_post_meta( $post->ID, '_mdv_sessions', true );
-	$sessions_json = is_array( $sessions ) ? wp_json_encode( $sessions, JSON_PRETTY_PRINT ) : ( $sessions ?: '[{"date":"12 Nov 2026","time":"09:00-13:00","location":"Training Centre, Room A","seats":6}]' );
+	$sessions_json = is_array( $sessions ) ? wp_json_encode( $sessions, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) : ( $sessions ?: '[]' );
 	$lessons       = get_post_meta( $post->ID, '_mdv_lessons', true );
-	$lessons_json  = is_array( $lessons ) ? wp_json_encode( $lessons, JSON_PRETTY_PRINT ) : ( $lessons ?: '[{"id":"m1","title":"Module 1: Regulatory Framework","duration":"12:00","videoUrl":"https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"}]' );
+	$lessons_json  = is_array( $lessons ) ? wp_json_encode( $lessons, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) : ( $lessons ?: '[]' );
 	$quiz          = get_post_meta( $post->ID, '_mdv_quiz', true );
-	$quiz_json     = is_array( $quiz ) ? wp_json_encode( $quiz, JSON_PRETTY_PRINT ) : ( $quiz ?: '[{"question":"What is the primary duty of an appointed Fire Marshal?","options":["Evacuation coordination and raising alarm","Fighting structural fires alone","Locking all exits","Ignoring false alarms"],"correct":0}]' );
+	$quiz_json     = is_array( $quiz ) ? wp_json_encode( $quiz, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) : ( $quiz ?: '[]' );
 	?>
 	<table class="form-table">
 		<tr>
@@ -70,8 +71,17 @@ function mdv_render_course_meta_box( $post ) {
 			</td>
 		</tr>
 		<tr>
-			<th><label for="mdv_category"><?php esc_html_e( 'Category Label', 'mdv-safety' ); ?></label></th>
-			<td><input type="text" name="mdv_category" id="mdv_category" value="<?php echo esc_attr( $category ); ?>" class="regular-text"></td>
+			<th><?php esc_html_e( 'Category', 'mdv-safety' ); ?></th>
+			<td>
+				<strong><?php echo esc_html( mdv_course_category_label( $post->ID ) ); ?></strong>
+				<p class="description"><?php
+					printf(
+						/* translators: %s: link to manage categories */
+						esc_html__( 'Choose it in the "Course Categories" box in the sidebar. Create, rename or delete categories under %s.', 'mdv-safety' ),
+						'<a href="' . esc_url( admin_url( 'edit-tags.php?taxonomy=hs_course_category&post_type=hs_course' ) ) . '">' . esc_html__( 'Safety Courses → Course Categories', 'mdv-safety' ) . '</a>'
+					);
+				?></p>
+			</td>
 		</tr>
 		<tr>
 			<th><label for="mdv_level"><?php esc_html_e( 'Course Level', 'mdv-safety' ); ?></label></th>
@@ -84,7 +94,7 @@ function mdv_render_course_meta_box( $post ) {
 			</td>
 		</tr>
 		<tr>
-			<th><label for="mdv_price"><?php esc_html_e( 'Price (EUR)', 'mdv-safety' ); ?></label></th>
+			<th><label for="mdv_price"><?php echo esc_html( sprintf( __( 'Price (%s)', 'mdv-safety' ), mdv_get_currency() ) ); ?></label></th>
 			<td><input type="number" step="0.01" name="mdv_price" id="mdv_price" value="<?php echo esc_attr( $price ); ?>" class="regular-text"></td>
 		</tr>
 		<tr>
@@ -112,15 +122,15 @@ function mdv_render_course_meta_box( $post ) {
 			<td><input type="url" name="mdv_meeting_url" id="mdv_meeting_url" value="<?php echo esc_attr( $meeting_url ); ?>" class="large-text"></td>
 		</tr>
 		<tr>
-			<th><label for="mdv_sessions"><?php esc_html_e( 'Available Sessions (JSON)', 'mdv-safety' ); ?></label></th>
+			<th><label for="mdv_sessions"><?php esc_html_e( 'Session dates', 'mdv-safety' ); ?></label><p class="description" style="font-weight:400;"><?php esc_html_e( 'Face-to-face & live online. Seats go down automatically with each booking.', 'mdv-safety' ); ?></p></th>
 			<td><textarea name="mdv_sessions" id="mdv_sessions" rows="4" class="large-text code"><?php echo esc_textarea( $sessions_json ); ?></textarea></td>
 		</tr>
 		<tr>
-			<th><label for="mdv_lessons"><?php esc_html_e( 'Pre-Recorded Video Modules (JSON)', 'mdv-safety' ); ?></label></th>
+			<th><label for="mdv_lessons"><?php esc_html_e( 'Course modules', 'mdv-safety' ); ?></label><p class="description" style="font-weight:400;"><?php esc_html_e( 'Shown as "Course content". Add a video for pre-recorded courses.', 'mdv-safety' ); ?></p></th>
 			<td><textarea name="mdv_lessons" id="mdv_lessons" rows="5" class="large-text code"><?php echo esc_textarea( $lessons_json ); ?></textarea></td>
 		</tr>
 		<tr>
-			<th><label for="mdv_quiz"><?php esc_html_e( 'Automatic Post-Course Quiz (JSON)', 'mdv-safety' ); ?></label></th>
+			<th><label for="mdv_quiz"><?php esc_html_e( 'Certification quiz', 'mdv-safety' ); ?></label><p class="description" style="font-weight:400;"><?php esc_html_e( 'Pass mark 70%. Unlocks after all modules are watched.', 'mdv-safety' ); ?></p></th>
 			<td><textarea name="mdv_quiz" id="mdv_quiz" rows="5" class="large-text code"><?php echo esc_textarea( $quiz_json ); ?></textarea></td>
 		</tr>
 	</table>
@@ -163,7 +173,6 @@ function mdv_save_course_meta( $post_id ) {
 
 	$fields = array(
 		'mdv_format'        => '_mdv_format',
-		'mdv_category'      => '_mdv_category',
 		'mdv_level'         => '_mdv_level',
 		'mdv_price'         => '_mdv_price',
 		'mdv_duration'      => '_mdv_duration',
@@ -186,7 +195,13 @@ function mdv_save_course_meta( $post_id ) {
 
 	foreach ( array( 'mdv_sessions' => '_mdv_sessions', 'mdv_lessons' => '_mdv_lessons', 'mdv_quiz' => '_mdv_quiz' ) as $input => $meta_key ) {
 		if ( isset( $_POST[ $input ] ) ) {
-			$decoded = json_decode( wp_unslash( $_POST[ $input ] ), true );
+			$raw     = trim( (string) wp_unslash( $_POST[ $input ] ) );
+			$decoded = '' === $raw ? array() : json_decode( $raw, true );
+			if ( ! is_array( $decoded ) ) {
+				// Invalid data: keep what was saved before instead of wiping it.
+				set_transient( 'mdv_course_json_error_' . get_current_user_id(), $meta_key, 60 );
+				continue;
+			}
 			update_post_meta( $post_id, $meta_key, mdv_sanitize_course_json_array( $decoded ) );
 		}
 	}
@@ -212,9 +227,9 @@ function mdv_course_duration_bucket( $duration ) {
  */
 function mdv_render_course_card( $course_id ) {
 	$format       = get_post_meta( $course_id, '_mdv_format', true ) ?: 'face_to_face';
-	$category     = get_post_meta( $course_id, '_mdv_category', true ) ?: 'SAFETY TRAINING';
+	$category     = mdv_course_category_label( $course_id );
 	$level        = get_post_meta( $course_id, '_mdv_level', true ) ?: 'Introductory';
-	$price        = floatval( get_post_meta( $course_id, '_mdv_price', true ) ?: 95 );
+	$price        = floatval( get_post_meta( $course_id, '_mdv_price', true ) );
 	$duration     = get_post_meta( $course_id, '_mdv_duration', true ) ?: 'Half day (4 hrs)';
 	$availability = get_post_meta( $course_id, '_mdv_availability', true ) ?: '19 spaces · 3 dates';
 
@@ -277,7 +292,11 @@ function mdv_render_course_card( $course_id ) {
 			</div>
 			<div class="mdv-course-footer">
 				<div>
-					<strong class="mdv-price">&euro;<?php echo esc_html( intval( $price ) ); ?></strong><span class="ig-price-note"><?php esc_html_e( 'sample', 'mdv-safety' ); ?></span>
+					<?php if ( floatval( $price ) > 0 ) : ?>
+						<strong class="mdv-price"><?php echo esc_html( mdv_currency_symbol() . intval( $price ) ); ?></strong><?php if ( '1' === (string) get_option( 'mdv_show_sample_prices', '1' ) ) : ?><span class="ig-price-note"><?php esc_html_e( 'sample', 'mdv-safety' ); ?></span><?php endif; ?>
+					<?php else : ?>
+						<strong class="mdv-price" style="font-size:0.95rem;"><?php esc_html_e( 'Price on request', 'mdv-safety' ); ?></strong>
+					<?php endif; ?>
 				</div>
 				<a href="<?php echo esc_url( get_permalink( $course_id ) ); ?>" class="mdv-btn mdv-btn-outline" style="padding:0.45rem 0.95rem;font-size:0.78rem;">
 					<?php echo esc_html( $cta_text[ $format ] ?? __( 'Book Course', 'mdv-safety' ) ); ?>
@@ -288,3 +307,39 @@ function mdv_render_course_card( $course_id ) {
 	<?php
 	return ob_get_clean();
 }
+
+/**
+ * Visual editors (sessions / modules / quiz) on the course edit screen.
+ */
+add_action( 'admin_enqueue_scripts', function( $hook ) {
+	$screen = get_current_screen();
+	if ( ! $screen || 'hs_course' !== $screen->post_type || ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {
+		return;
+	}
+	wp_enqueue_media();
+	$file = MDV_THEME_DIR . '/assets/js/admin-course.js';
+	wp_enqueue_script( 'mdv-admin-course', MDV_THEME_URI . '/assets/js/admin-course.js', array(), MDV_THEME_VERSION . '.' . ( file_exists( $file ) ? filemtime( $file ) : '0' ), true );
+	wp_add_inline_style( 'wp-admin', '
+		.mdv-rep-list{display:flex;flex-direction:column;gap:10px;margin-bottom:6px}
+		.mdv-rep-row{border:1px solid #dcdcde;border-radius:8px;background:#fff}
+		.mdv-rep-head{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid #f0f0f1;background:#f6f7f7;border-radius:8px 8px 0 0}
+		.mdv-rep-actions{display:flex;gap:10px}
+		.mdv-rep-del{color:#b32d2e!important}
+		.mdv-rep-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:12px}
+		.mdv-rep-field{display:flex;flex-direction:column;gap:4px;font-weight:600}
+		.mdv-rep-field.is-wide,.mdv-rep-options.is-wide{grid-column:1/-1}
+		.mdv-rep-field .button{align-self:flex-start;margin-top:4px}
+		.mdv-rep-options{display:flex;flex-direction:column;gap:6px;font-weight:600}
+		.mdv-rep-option{display:flex;align-items:center;gap:8px;font-weight:400}
+		.mdv-rep-warn{color:#b32d2e;font-weight:600}
+	' );
+} );
+
+add_action( 'admin_notices', function() {
+	$key = 'mdv_course_json_error_' . get_current_user_id();
+	$bad = get_transient( $key );
+	if ( $bad ) {
+		delete_transient( $key );
+		echo '<div class="notice notice-error"><p>' . esc_html__( 'Some course data (sessions, modules or quiz) was not in a valid format, so the previous version was kept. Please check it and save again.', 'mdv-safety' ) . '</p></div>';
+	}
+} );

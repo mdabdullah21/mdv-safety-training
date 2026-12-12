@@ -29,15 +29,18 @@ function mdv_create_custom_tables() {
 		customer_name varchar(190) NOT NULL,
 		customer_email varchar(190) NOT NULL,
 		payment_method varchar(64) DEFAULT 'stripe_card',
-		stripe_intent_id varchar(190) DEFAULT '',
+		stripe_intent_id varchar(190) DEFAULT NULL,
 		subtotal decimal(10,2) NOT NULL DEFAULT 0.00,
 		vat_amount decimal(10,2) NOT NULL DEFAULT 0.00,
 		total_amount decimal(10,2) NOT NULL DEFAULT 0.00,
+		currency varchar(3) NOT NULL DEFAULT 'EUR',
 		status varchar(40) NOT NULL DEFAULT 'paid',
 		access_link varchar(500) DEFAULT '',
 		created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		PRIMARY KEY (id),
 		UNIQUE KEY receipt_number (receipt_number),
+		UNIQUE KEY stripe_intent_id (stripe_intent_id),
+		KEY customer_email (customer_email),
 		KEY user_id (user_id),
 		KEY company_id (company_id)
 	) $charset_collate;";
@@ -72,8 +75,15 @@ function mdv_create_custom_tables() {
 }
 
 add_action( 'init', function() {
-	if ( get_option( 'mdv_db_version' ) !== '1.2.0' ) {
+	if ( get_option( 'mdv_db_version' ) !== '1.4.0' ) {
+		global $wpdb;
+		$bk = $wpdb->prefix . 'mdv_bookings';
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $bk ) ) === $bk ) {
+			// Empty intent IDs would collide with the new UNIQUE key; store them as NULL.
+			$wpdb->query( "ALTER TABLE $bk MODIFY stripe_intent_id varchar(190) DEFAULT NULL" );
+			$wpdb->query( "UPDATE $bk SET stripe_intent_id = NULL WHERE stripe_intent_id = ''" );
+		}
 		mdv_create_custom_tables();
-		update_option( 'mdv_db_version', '1.2.0' );
+		update_option( 'mdv_db_version', '1.4.0' );
 	}
 } );

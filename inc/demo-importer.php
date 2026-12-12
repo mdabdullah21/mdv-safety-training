@@ -9,15 +9,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-add_action( 'admin_menu', function() {
-	add_theme_page(
-		__( 'Safety Theme Setup', 'mdv-safety' ),
-		__( 'Safety Theme Setup', 'mdv-safety' ),
-		'manage_options',
-		'mdv-theme-setup',
-		'mdv_render_theme_setup_page'
-	);
-} );
 
 function mdv_import_theme_image_to_media_library( $filename, $title = '' ) {
 	$existing = get_posts( array(
@@ -101,11 +92,12 @@ function mdv_wrap_elementor_widget( $prefix, $widget_type, $settings = array() )
 
 function mdv_run_demo_import() {
 	$img_hero      = mdv_import_theme_image_to_media_library( 'ig_hero_classroom.jpg', 'I&G Training Classroom' );
-	$img_live      = mdv_import_theme_image_to_media_library( 'ig_live_online_webinar.jpg', 'Live Online Training Webinar' );
-	$img_fire      = mdv_import_theme_image_to_media_library( 'course_fire_marshal.jpg', 'Fire Safety Awareness' );
-	$img_first_aid = mdv_import_theme_image_to_media_library( 'course_first_aid.jpg', 'Emergency First Aid at Work' );
+	$img_live      = mdv_import_theme_image_to_media_library( 'ig_online.jpg', 'Live Online Training' );
+	$img_fire      = mdv_import_theme_image_to_media_library( 'ig_fire_safety.jpg', 'Fire Safety Awareness' );
+	$img_hero_main = mdv_import_theme_image_to_media_library( 'ig_hero_training.jpg', 'I&G Classroom Training' );
+	$img_first_aid = mdv_import_theme_image_to_media_library( 'ig_first_aid.jpg', 'Emergency First Aid at Work' );
 	$img_height    = mdv_import_theme_image_to_media_library( 'course_working_height.jpg', 'Workplace Safety' );
-	$img_online    = mdv_import_theme_image_to_media_library( 'course_online_learning.jpg', 'Manual Handling Online' );
+	$img_online    = mdv_import_theme_image_to_media_library( 'ig_recorded.jpg', 'Pre-Recorded Training' );
 
 	$sample_courses = array(
 		array(
@@ -160,7 +152,7 @@ function mdv_run_demo_import() {
 			'price'        => '45',
 			'duration'     => '2 hrs',
 			'availability' => 'Instant access',
-			'thumb'        => $img_height,
+			'thumb'        => $img_online,
 			'excerpt'      => 'The essentials every employee needs to stay safe at work.',
 		),
 		array(
@@ -199,7 +191,15 @@ function mdv_run_demo_import() {
 	);
 
 	foreach ( $sample_courses as $c ) {
-		if ( mdv_find_course_by_title( $c['title'] ) ) {
+		$existing_course = mdv_find_course_by_title( $c['title'] );
+		if ( $existing_course ) {
+			// Refresh the demo photo only when the course still uses a theme demo image
+			// (never replace a featured image the client uploaded).
+			$existing_id = is_object( $existing_course ) ? $existing_course->ID : intval( $existing_course );
+			$current     = get_post_thumbnail_id( $existing_id );
+			if ( $c['thumb'] && ( ! $current || get_post_meta( $current, '_mdv_source_asset', true ) ) ) {
+				set_post_thumbnail( $existing_id, $c['thumb'] );
+			}
 			continue;
 		}
 		$cid = wp_insert_post( array(
@@ -212,15 +212,18 @@ function mdv_run_demo_import() {
 		if ( $cid ) {
 			update_post_meta( $cid, '_mdv_format', $c['format'] );
 			update_post_meta( $cid, '_mdv_category', $c['category'] );
+			if ( function_exists( 'mdv_assign_course_category' ) ) {
+				mdv_assign_course_category( $cid, $c['category'] );
+			}
 			update_post_meta( $cid, '_mdv_level', $c['level'] );
 			update_post_meta( $cid, '_mdv_price', $c['price'] );
 			update_post_meta( $cid, '_mdv_duration', $c['duration'] );
 			update_post_meta( $cid, '_mdv_availability', $c['availability'] );
 			update_post_meta( $cid, '_mdv_accreditation', 'OHSA Malta & EU Directive' );
 			update_post_meta( $cid, '_mdv_sessions', array(
-				array( 'date' => '12 Nov 2026', 'time' => '09:00-13:00', 'location' => $c['format'] === 'live_online' ? 'Live Interactive Webinar' : 'Training Centre, Room A', 'seats' => 6 ),
-				array( 'date' => '26 Nov 2026', 'time' => '09:00-13:00', 'location' => $c['format'] === 'live_online' ? 'Live Interactive Webinar' : 'Training Centre, Room A', 'seats' => 11 ),
-				array( 'date' => '10 Dec 2026', 'time' => '13:30-17:30', 'location' => $c['format'] === 'live_online' ? 'Live Interactive Webinar' : 'Client site (on request)', 'seats' => 2 ),
+				array( 'date' => wp_date( 'j M Y', strtotime( '+14 days' ) ), 'time' => '09:00-13:00', 'location' => $c['format'] === 'live_online' ? 'Live Interactive Webinar' : 'Training Centre, Room A', 'seats' => 6 ),
+				array( 'date' => wp_date( 'j M Y', strtotime( '+28 days' ) ), 'time' => '09:00-13:00', 'location' => $c['format'] === 'live_online' ? 'Live Interactive Webinar' : 'Training Centre, Room A', 'seats' => 11 ),
+				array( 'date' => wp_date( 'j M Y', strtotime( '+42 days' ) ), 'time' => '13:30-17:30', 'location' => $c['format'] === 'live_online' ? 'Live Interactive Webinar' : 'Client site (on request)', 'seats' => 2 ),
 			) );
 			update_post_meta( $cid, '_mdv_lessons', array(
 				array( 'id' => 'm1', 'title' => 'Module 1 · Foundations', 'duration' => '12:30', 'videoUrl' => 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4' ),
@@ -238,9 +241,9 @@ function mdv_run_demo_import() {
 	}
 
 	$hero_url   = $img_hero ? wp_get_attachment_url( $img_hero ) : MDV_THEME_URI . '/assets/images/ig_hero_classroom.jpg';
-	$live_url   = $img_live ? wp_get_attachment_url( $img_live ) : MDV_THEME_URI . '/assets/images/ig_live_online_webinar.jpg';
-	$online_url = $img_online ? wp_get_attachment_url( $img_online ) : MDV_THEME_URI . '/assets/images/course_online_learning.jpg';
-	$fire_url   = $img_fire ? wp_get_attachment_url( $img_fire ) : MDV_THEME_URI . '/assets/images/course_fire_marshal.jpg';
+	$live_url   = $img_live ? wp_get_attachment_url( $img_live ) : MDV_THEME_URI . '/assets/images/ig_online.jpg';
+	$online_url = $img_online ? wp_get_attachment_url( $img_online ) : MDV_THEME_URI . '/assets/images/ig_recorded.jpg';
+	$fire_url   = $img_fire ? wp_get_attachment_url( $img_fire ) : MDV_THEME_URI . '/assets/images/ig_fire_safety.jpg';
 
 	$home_elementor_data = array(
 		array(
@@ -260,7 +263,7 @@ function mdv_run_demo_import() {
 								'gold_sub'   => 'Building Skills. Creating Opportunities.',
 								'subtitle'   => 'Discover professional Health & Safety courses designed for individuals and businesses. Learn online, attend live sessions or train in person — all from one simple platform.',
 								'cta_text'   => 'Explore Courses',
-								'hero_image' => array( 'id' => $img_hero, 'url' => $hero_url ),
+								'hero_image' => array( 'id' => $img_hero_main, 'url' => $img_hero_main ? wp_get_attachment_url( $img_hero_main ) : MDV_THEME_URI . '/assets/images/ig_hero_training.jpg' ),
 							),
 						),
 						array(
@@ -326,22 +329,32 @@ function mdv_run_demo_import() {
 			'content'   => '[mdv_login_page]',
 		),
 		'Privacy Policy' => array(
-			'slug'      => 'privacy-policy',
-			'elementor' => mdv_wrap_elementor_widget( 'igpp', 'text-editor', array( 'editor' => '<h2>Privacy Policy</h2><p>I&amp;G Training Academy respects your privacy and processes personal booking and training records in compliance with GDPR.</p>' ) ),
-			'content'   => '<h2>Privacy Policy</h2><p>I&amp;G Training Academy respects your privacy and processes personal booking and training records in compliance with GDPR.</p>',
-			'template'  => 'page.php',
+			'slug'     => 'privacy-policy',
+			'content'  => '[mdv_legal_page type="privacy"]',
 		),
 		'Terms' => array(
-			'slug'      => 'terms',
-			'elementor' => mdv_wrap_elementor_widget( 'igtm', 'text-editor', array( 'editor' => '<h2>Terms &amp; Conditions</h2><p>Course bookings can be rescheduled up to 48 hours before session start. Certificates are issued upon successful completion.</p>' ) ),
-			'content'   => '<h2>Terms &amp; Conditions</h2><p>Course bookings can be rescheduled up to 48 hours before session start. Certificates are issued upon successful completion.</p>',
-			'template'  => 'page.php',
+			'slug'     => 'terms',
+			'content'  => '[mdv_legal_page type="terms"]',
 		),
 		'Cookies' => array(
-			'slug'      => 'cookies',
-			'elementor' => mdv_wrap_elementor_widget( 'igck', 'text-editor', array( 'editor' => '<h2>Cookie Policy</h2><p>We use essential cookies to keep your session and course progress working smoothly.</p>' ) ),
-			'content'   => '<h2>Cookie Policy</h2><p>We use essential cookies to keep your session and course progress working smoothly.</p>',
-			'template'  => 'page.php',
+			'slug'     => 'cookies',
+			'content'  => '[mdv_legal_page type="cookies"]',
+		),
+		'Student Dashboard' => array(
+			'slug'     => 'dashboard',
+			'content'  => '[mdv_student_dashboard]',
+		),
+		'Employee Dashboard' => array(
+			'slug'     => 'employee',
+			'content'  => '[mdv_employee_dashboard]',
+		),
+		'Business Dashboard' => array(
+			'slug'     => 'business',
+			'content'  => '[mdv_business_dashboard]',
+		),
+		'Admin Overview' => array(
+			'slug'     => 'admin-dashboard',
+			'content'  => '[mdv_admin_dashboard]',
 		),
 	);
 
@@ -362,6 +375,12 @@ function mdv_run_demo_import() {
 				) );
 			}
 			update_post_meta( $pid, '_wp_page_template', $cfg['template'] ?? 'page-elementor-fullwidth.php' );
+			if ( empty( $cfg['elementor'] ) ) {
+				delete_post_meta( $pid, '_elementor_edit_mode' );
+				delete_post_meta( $pid, '_elementor_data' );
+			}
+			delete_post_meta( $pid, '_elementor_element_cache' );
+			delete_post_meta( $pid, '_elementor_css' );
 			if ( ! empty( $cfg['elementor'] ) ) {
 				update_post_meta( $pid, '_elementor_edit_mode', 'builder' );
 				update_post_meta( $pid, '_elementor_template_type', 'wp-page' );

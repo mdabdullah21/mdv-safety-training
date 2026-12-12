@@ -67,6 +67,9 @@
     document.getElementById('mdv-receipt-view').hidden = true;
     var errEl = document.getElementById('mdv-booking-error');
     if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+    resetStripe();
+    var payBtn = document.getElementById('mdv-pay-btn');
+    if (payBtn && payBtn.dataset.label) payBtn.textContent = payBtn.dataset.label;
 
     var qty = Math.max(1, Number(course.participants || 1));
     var vatRate = (window.MDV_CONFIG && window.MDV_CONFIG.vatRate) || 18;
@@ -79,9 +82,9 @@
 
     var totalsEl = document.getElementById('mdv-summary-totals');
     totalsEl.textContent = '';
-    totalsEl.appendChild(document.createTextNode('Subtotal: €' + subtotal.toFixed(2) + ' + VAT (' + vatRate + '%): €' + vat.toFixed(2) + ' — '));
+    totalsEl.appendChild(document.createTextNode('Subtotal: ' + money(subtotal) + ' + VAT (' + vatRate + '%): ' + money(vat) + ' — '));
     var totalStrong = document.createElement('strong');
-    totalStrong.textContent = 'Total: €' + total.toFixed(2);
+    totalStrong.textContent = 'Total: ' + money(total);
     totalsEl.appendChild(totalStrong);
 
     if (typeof modal.showModal === 'function') {
@@ -98,58 +101,148 @@
     else modal.removeAttribute('open');
   };
 
+  // Two-step Stripe checkout:
+  //  1st submit -> create PaymentIntent (server prices it) and mount the Stripe Payment Element
+  //  2nd submit -> stripe.confirmPayment(), then the server verifies with Stripe and issues the receipt.
+  var stripeCtx = null; // { stripe, elements, intentId, mode }
+
+  function money(v) {
+    var sym = (window.MDV_CONFIG && window.MDV_CONFIG.currencySymbol) || '€';
+    return sym + Number(v || 0).toFixed(2);
+  }
+
+  function resetStripe() {
+    stripeCtx = null;
+    var mount = document.getElementById('mdv-stripe-card-element');
+    if (mount && mount.dataset.placeholder) {
+      mount.textContent = mount.dataset.placeholder;
+    }
+    ['mdv-bk-name', 'mdv-bk-email', 'mdv-bk-method'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.disabled = false;
+    });
+  }
+
+  function showReceipt(receipt) {
+    document.getElementById('mdv-booking-form-wrap').hidden = true;
+    document.getElementById('mdv-receipt-view').hidden = false;
+    document.getElementById('mdv-rc-number').textContent = receipt.receipt_number;
+
+    var details = document.getElementById('mdv-rc-details');
+    details.textContent = '';
+    addLine(details, 'Issuer:', receipt.company_name + (receipt.company_vat ? ' (' + receipt.company_vat + ')' : ''));
+    addLine(details, 'Course:', receipt.course_title + ' × ' + (receipt.participants || 1));
+    if (receipt.session_label) addLine(details, 'Session:', receipt.session_label);
+    addLine(details, 'Date:', receipt.date);
+    addLine(details, 'Subtotal:', money(receipt.subtotal));
+    addLine(details, 'VAT:', money(receipt.vat));
+    addLine(details, 'Total Paid (incl. VAT):', money(receipt.total));
+
+    document.getElementById('mdv-rc-access-link').href = safeHttpUrl(receipt.access_link);
+    resetStripe();
+  }
+
+  async function confirmOnServer(intentId) {
+    var res = await fetch(window.MDV_CONFIG.restUrl + 'booking/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': window.MDV_CONFIG.nonce },
+      body: JSON.stringify({
+        course_id: activeBooking.id,
+        participants: Math.max(1, Number(activeBooking.participants || 1)),
+        session_label: activeBooking.session,
+        customer_name: document.getElementById('mdv-bk-name').value,
+        customer_email: document.getElementById('mdv-bk-email').value,
+        payment_method: document.getElementById('mdv-bk-method').value,
+        intent_id: intentId
+      })
+    });
+    var receipt = await res.json();
+    if (!res.ok || !receipt.success) {
+      throw new Error(receipt.error || 'Booking confirmation failed.');
+    }
+    return receipt;
+  }
+
   window.mdvSubmitBooking = async function (e) {
     e.preventDefault();
     if (!activeBooking) return false;
     var btn = document.getElementById('mdv-pay-btn');
     var errEl = document.getElementById('mdv-booking-error');
+    var idleLabel = btn.dataset.label || btn.textContent;
+    btn.dataset.label = idleLabel;
     btn.disabled = true;
     btn.textContent = 'Processing Payment...';
     if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
 
     try {
-      var participants = Math.max(1, Number(activeBooking.participants || 1));
-      var intentRes = await fetch(window.MDV_CONFIG.restUrl + 'booking/intent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': window.MDV_CONFIG.nonce },
-        body: JSON.stringify({ course_id: activeBooking.id, participants: participants })
-      });
-      var intentData = await intentRes.json();
-      if (!intentRes.ok || intentData.error) {
-        throw new Error(intentData.error || 'Unable to initialize payment.');
+      // Step 1: create the PaymentIntent.
+      if (!stripeCtx) {
+        var intentRes = await fetch(window.MDV_CONFIG.restUrl + 'booking/intent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': window.MDV_CONFIG.nonce },
+          body: JSON.stringify({
+            course_id: activeBooking.id,
+            participants: Math.max(1, Number(activeBooking.participants || 1)),
+            session_label: activeBooking.session,
+            customer_name: document.getElementById('mdv-bk-name').value,
+            customer_email: document.getElementById('mdv-bk-email').value,
+            payment_method: document.getElementById('mdv-bk-method').value
+          })
+        });
+        var intentData = await intentRes.json();
+        if (!intentRes.ok || intentData.error) {
+          throw new Error(intentData.error || 'Unable to initialize payment.');
+        }
+
+        if (intentData.mode === 'sandbox') {
+          // Admin / WP_DEBUG test mode only: no card collected.
+          showReceipt(await confirmOnServer(intentData.intent_id));
+          return false;
+        }
+
+        if (typeof window.Stripe !== 'function' || !window.MDV_CONFIG.stripeKey) {
+          throw new Error('Payment form could not load. Please refresh the page and try again.');
+        }
+        var stripe = window.Stripe(window.MDV_CONFIG.stripeKey);
+        var elements = stripe.elements({
+          clientSecret: intentData.client_secret,
+          appearance: { theme: 'stripe', variables: { borderRadius: '10px', fontFamily: 'Inter, system-ui, sans-serif' } }
+        });
+        var mount = document.getElementById('mdv-stripe-card-element');
+        if (!mount.dataset.placeholder) mount.dataset.placeholder = mount.textContent.trim();
+        mount.textContent = '';
+        elements.create('payment', { layout: 'tabs' }).mount(mount);
+        stripeCtx = { stripe: stripe, elements: elements, intentId: intentData.intent_id };
+
+        ['mdv-bk-name', 'mdv-bk-email', 'mdv-bk-method'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.disabled = true;
+        });
+        btn.dataset.payLabel = 'Pay ' + money(intentData.total) + ' & Issue Fiscal Receipt';
+        return false;
       }
 
-      var confirmRes = await fetch(window.MDV_CONFIG.restUrl + 'booking/confirm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': window.MDV_CONFIG.nonce },
-        body: JSON.stringify({
-          course_id: activeBooking.id,
-          participants: participants,
-          session_label: activeBooking.session,
-          customer_name: document.getElementById('mdv-bk-name').value,
-          customer_email: document.getElementById('mdv-bk-email').value,
-          payment_method: document.getElementById('mdv-bk-method').value,
-          intent_id: intentData.intent_id || ''
-        })
+      // Step 2: confirm the card / Google Pay payment with Stripe.
+      var result = await stripeCtx.stripe.confirmPayment({
+        elements: stripeCtx.elements,
+        redirect: 'if_required',
+        confirmParams: {
+          return_url: window.location.href.split('#')[0],
+          payment_method_data: {
+            billing_details: {
+              name: document.getElementById('mdv-bk-name').value,
+              email: document.getElementById('mdv-bk-email').value
+            }
+          }
+        }
       });
-      var receipt = await confirmRes.json();
-      if (!confirmRes.ok || !receipt.success) {
-        throw new Error(receipt.error || 'Booking confirmation failed.');
+      if (result.error) {
+        throw new Error(result.error.message || 'Payment was declined.');
       }
-
-      document.getElementById('mdv-booking-form-wrap').hidden = true;
-      document.getElementById('mdv-receipt-view').hidden = false;
-      document.getElementById('mdv-rc-number').textContent = receipt.receipt_number;
-
-      var details = document.getElementById('mdv-rc-details');
-      details.textContent = '';
-      addLine(details, 'Issuer:', receipt.company_name + ' (' + receipt.company_vat + ')');
-      addLine(details, 'Course:', receipt.course_title + ' × ' + (receipt.participants || 1));
-      addLine(details, 'Session:', receipt.session_label);
-      addLine(details, 'Date:', receipt.date);
-      addLine(details, 'Total Paid (incl. VAT):', '€' + Number(receipt.total).toFixed(2));
-
-      document.getElementById('mdv-rc-access-link').href = safeHttpUrl(receipt.access_link);
+      if (!result.paymentIntent || result.paymentIntent.status !== 'succeeded') {
+        throw new Error('Payment is still processing. Your receipt will be emailed as soon as it completes.');
+      }
+      showReceipt(await confirmOnServer(stripeCtx.intentId));
     } catch (err) {
       if (errEl) {
         errEl.textContent = err.message || 'Payment error.';
@@ -157,10 +250,34 @@
       }
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Complete Payment & Issue Fiscal Receipt';
+      btn.textContent = (stripeCtx && btn.dataset.payLabel) ? btn.dataset.payLabel : idleLabel;
     }
     return false;
   };
+
+  // Returning from a redirect-based payment method (3-D Secure etc.).
+  (function () {
+    var params = new URLSearchParams(window.location.search);
+    var piId = params.get('payment_intent');
+    if (!piId || params.get('redirect_status') !== 'succeeded') return;
+    var widgetBtn = document.getElementById('ig-book-now-btn');
+    var modal = document.getElementById('mdv-booking-modal');
+    if (!widgetBtn || !modal) return;
+    activeBooking = { id: Number(widgetBtn.getAttribute('data-course-id')), participants: 1, session: '' };
+    fetch(window.MDV_CONFIG.restUrl + 'booking/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': window.MDV_CONFIG.nonce },
+      body: JSON.stringify({ course_id: activeBooking.id, intent_id: piId })
+    }).then(function (r) { return r.json(); }).then(function (receipt) {
+      if (receipt && receipt.success) {
+        if (typeof modal.showModal === 'function') modal.showModal(); else modal.setAttribute('open', '');
+        showReceipt(receipt);
+      }
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    }).catch(function () {});
+  })();
 
   // Single Course Session Radios & Participant Multiplier
   var bookingWidget = document.getElementById('ig-single-booking-widget');
@@ -181,7 +298,7 @@
     if (qtyInput && bookBtn) {
       qtyInput.addEventListener('input', function () {
         var q = Math.max(1, Math.min(50, Number(qtyInput.value || 1)));
-        bookBtn.textContent = 'Book now · €' + Math.round(unitPrice * q);
+        bookBtn.textContent = 'Book now · ' + ((window.MDV_CONFIG && window.MDV_CONFIG.currencySymbol) || '€') + Math.round(unitPrice * q);
       });
     }
 
@@ -349,6 +466,9 @@
         if (bizEl) bizEl.hidden = mode !== 'business';
       });
     });
+    var wantTab = new URLSearchParams(window.location.search).get('tab');
+    var tabBtn = wantTab && authTabs.querySelector('[data-tab="' + wantTab.replace(/[^a-z]/g, '') + '"]');
+    if (tabBtn) tabBtn.click();
   }
 
   window.mdvRegisterStudent = async function (e, form) {
@@ -360,7 +480,7 @@
       body: JSON.stringify(Object.fromEntries(fd))
     });
     var data = await res.json();
-    if (data.success) window.location.reload();
+    if (data.success) window.location.href = window.MDV_CONFIG.accountUrl || window.location.href;
     else alert(data.error || 'Registration failed');
     return false;
   };
@@ -413,7 +533,7 @@
       body: JSON.stringify(Object.fromEntries(fd))
     });
     var data = await res.json();
-    if (data.success) window.location.reload();
+    if (data.success) window.location.href = window.MDV_CONFIG.accountUrl || window.location.href;
     else alert(data.error || 'Registration failed');
     return false;
   };
@@ -427,7 +547,7 @@
       body: JSON.stringify(Object.fromEntries(fd))
     });
     var data = await res.json();
-    if (data.success) window.location.reload();
+    if (data.success) window.location.href = window.MDV_CONFIG.accountUrl || window.location.href;
     else alert(data.error || 'Failed to add employee');
     return false;
   };
@@ -441,7 +561,7 @@
       body: JSON.stringify(Object.fromEntries(fd))
     });
     var data = await res.json();
-    if (data.success) window.location.reload();
+    if (data.success) window.location.href = window.MDV_CONFIG.accountUrl || window.location.href;
     else alert(data.error || 'Failed to assign course');
     return false;
   };
@@ -481,6 +601,118 @@
     b.textContent = data.reply || 'Please contact us on WhatsApp for assistance.';
     box.appendChild(b);
     box.scrollTop = box.scrollHeight;
+    return false;
+  };
+
+  // ---------------------------------------------------------------
+  // Account dashboards: sidebar tabs, employee search, add / assign / remove
+  // ---------------------------------------------------------------
+  document.querySelectorAll('[data-dash]').forEach(function (dash) {
+    var tabs = dash.querySelectorAll('[data-dash-tab]');
+    var panels = dash.querySelectorAll('[data-dash-panel]');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var swapTimer = null;
+    function swap(key) {
+      panels.forEach(function (p) { p.classList.remove('is-leaving'); p.hidden = p.getAttribute('data-dash-panel') !== key; });
+    }
+    function show(key, instant) {
+      tabs.forEach(function (t) { t.classList.toggle('is-active', t.getAttribute('data-dash-tab') === key); });
+      var current = dash.querySelector('[data-dash-panel]:not([hidden])');
+      if (instant || reduce || !current || current.getAttribute('data-dash-panel') === key) { swap(key); return; }
+      // Hold the current height, fade the old panel out, then fade the new one in.
+      var main = dash.querySelector('.ig-dash-main');
+      if (main) main.style.minHeight = main.offsetHeight + 'px';
+      current.classList.add('is-leaving');
+      clearTimeout(swapTimer);
+      swapTimer = setTimeout(function () {
+        swap(key);
+        if (main) setTimeout(function () { main.style.minHeight = ''; }, 30);
+      }, 140);
+    }
+    tabs.forEach(function (t) {
+      t.addEventListener('click', function () {
+        var key = t.getAttribute('data-dash-tab');
+        show(key);
+        if (window.history && window.history.replaceState) window.history.replaceState({}, '', '#' + key);
+        // On small screens bring the newly opened panel into view smoothly.
+        var main = dash.querySelector('.ig-dash-main');
+        if (main && main.getBoundingClientRect().top < 0) main.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+    var hash = (window.location.hash || '').replace('#', '');
+    if (hash && dash.querySelector('[data-dash-panel="' + hash + '"]')) show(hash, true);
+
+    dash.querySelectorAll('[data-dash-search]').forEach(function (input) {
+      input.addEventListener('input', function () {
+        var q = input.value.trim().toLowerCase();
+        var panel = input.closest('.ig-dash-panel');
+        panel.querySelectorAll('[data-dash-row]').forEach(function (row) {
+          row.hidden = q && row.getAttribute('data-dash-row').indexOf(q) === -1;
+        });
+      });
+    });
+
+    dash.querySelectorAll('[data-dash-add-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var form = btn.closest('.ig-dash-panel').querySelector('[data-dash-add-form]');
+        if (form) { form.hidden = !form.hidden; if (!form.hidden) { var f = form.querySelector('input'); if (f) f.focus(); } }
+      });
+    });
+
+    dash.querySelectorAll('[data-dash-remove]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var name = btn.closest('tr').querySelector('b').textContent;
+        if (!window.confirm('Remove ' + name + ' from your company? Their training history is kept.')) return;
+        var data = await dashPost('business/remove', { employee_id: Number(btn.getAttribute('data-dash-remove')) });
+        if (data.ok) window.location.reload();
+        else window.alert(data.body.error || 'Could not remove employee.');
+      });
+    });
+  });
+
+  async function dashPost(route, payload) {
+    var res = await fetch(window.MDV_CONFIG.restUrl + route, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': window.MDV_CONFIG.nonce },
+      body: JSON.stringify(payload)
+    });
+    var body = {};
+    try { body = await res.json(); } catch (e) {}
+    return { ok: res.ok && body.success, body: body };
+  }
+
+  function dashMessage(form, text, ok) {
+    var msg = form.closest('.ig-dash-panel').querySelector('[data-dash-msg]');
+    if (!msg) return;
+    msg.hidden = false;
+    msg.style.color = ok ? 'var(--ig-success)' : '#dc2626';
+    msg.textContent = text;
+  }
+
+  window.mdvDashAddEmployee = function (e, form) {
+    e.preventDefault();
+    var btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    dashPost('business/employee', Object.fromEntries(new FormData(form))).then(function (r) {
+      btn.disabled = false;
+      if (r.ok) { dashMessage(form, 'Employee added — an email has been sent to set their password.', true); setTimeout(function () { window.location.reload(); }, 900); }
+      else dashMessage(form, r.body.error || 'Could not add employee.', false);
+    });
+    return false;
+  };
+
+  window.mdvDashAssign = function (e, form) {
+    e.preventDefault();
+    var btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    var fd = Object.fromEntries(new FormData(form));
+    fd.employee_id = Number(fd.employee_id);
+    fd.course_id = Number(fd.course_id);
+    dashPost('business/assign', fd).then(function (r) {
+      btn.disabled = false;
+      if (r.ok) dashMessage(form, 'Course assigned and the employee has been notified by email.', true);
+      else dashMessage(form, r.body.error || 'Could not assign course.', false);
+    });
     return false;
   };
 })();

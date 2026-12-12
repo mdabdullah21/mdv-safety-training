@@ -51,24 +51,50 @@
       });
     }
 
-    async function markLessonDone(lessonId) {
-      if (!completed.includes(lessonId)) {
-        completed.push(lessonId);
-      }
-      var res = await fetch(window.MDV_CONFIG.restUrl + 'progress', {
+    var noticeEl = document.createElement('p');
+    noticeEl.style.fontSize = '0.82rem';
+    noticeEl.style.color = '#b45309';
+    noticeEl.style.margin = '0.5rem 0 0';
+    noticeEl.hidden = true;
+    if (completeBtn && completeBtn.parentNode) completeBtn.parentNode.parentNode.appendChild(noticeEl);
+
+    function showNotice(msg) {
+      noticeEl.textContent = msg || '';
+      noticeEl.hidden = !msg;
+    }
+
+    function postProgress(lessonId, event) {
+      return fetch(window.MDV_CONFIG.restUrl + 'progress', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': window.MDV_CONFIG.nonce },
-        body: JSON.stringify({ course_id: courseId, completed_lessons: completed })
-      });
-      var data = await res.json();
-      var pct = typeof data.progress_percent === 'number'
-        ? data.progress_percent
-        : Math.round((completed.length / Math.max(1, lessons.length)) * 100);
+        body: JSON.stringify({ course_id: courseId, lesson_id: lessonId, event: event })
+      }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); });
+    }
+
+    var startedLessons = {};
+    function markLessonStarted(lessonId) {
+      if (!lessonId || startedLessons[lessonId]) return;
+      startedLessons[lessonId] = true;
+      postProgress(lessonId, 'start').catch(function () {});
+    }
+
+    async function markLessonDone(lessonId) {
+      if (!lessonId) return;
+      markLessonStarted(lessonId);
+      var res = await postProgress(lessonId, 'complete');
+      var data = res.data || {};
+      if (!res.ok || data.error) {
+        showNotice(data.error || 'Unable to save progress.');
+        return;
+      }
+      showNotice('');
+      completed = Array.isArray(data.completed_lessons) ? data.completed_lessons : completed;
+      var pct = typeof data.progress_percent === 'number' ? data.progress_percent : 0;
       progressLabel.textContent = pct + '% Completed';
       progressBar.style.width = pct + '%';
 
       shell.querySelectorAll('.mdv-lesson-item').forEach(function (btn) {
-        if (completed.includes(btn.getAttribute('data-lesson-id'))) {
+        if (completed.indexOf(btn.getAttribute('data-lesson-id')) !== -1) {
           btn.classList.add('is-done');
         }
       });
@@ -87,6 +113,7 @@
         shell.querySelectorAll('.mdv-lesson-item').forEach(function (b) { b.classList.remove('is-active'); });
         btn.classList.add('is-active');
         titleEl.textContent = lesson.title;
+        showNotice('');
         if (video && lesson.videoUrl) {
           video.src = lesson.videoUrl;
           video.play().catch(function () {});
@@ -95,6 +122,9 @@
     });
 
     if (video) {
+      video.addEventListener('play', function () {
+        if (lessons[activeIndex]) markLessonStarted(lessons[activeIndex].id);
+      });
       video.addEventListener('ended', function () {
         if (lessons[activeIndex]) markLessonDone(lessons[activeIndex].id);
       });

@@ -19,7 +19,7 @@ class MDV_Elementor_Hero_Banner extends \Elementor\Widget_Base {
 		$this->add_control( 'cta_url', array( 'label' => __( 'Primary Button Link', 'mdv-safety' ), 'type' => \Elementor\Controls_Manager::URL, 'default' => array( 'url' => '/courses/' ) ) );
 		$this->add_control( 'secondary_cta_text', array( 'label' => __( 'Secondary Button Text', 'mdv-safety' ), 'type' => \Elementor\Controls_Manager::TEXT, 'default' => __( 'Training for Businesses', 'mdv-safety' ) ) );
 		$this->add_control( 'secondary_cta_url', array( 'label' => __( 'Secondary Button Link', 'mdv-safety' ), 'type' => \Elementor\Controls_Manager::URL, 'default' => array( 'url' => '/business-portal/' ) ) );
-		$this->add_control( 'hero_image', array( 'label' => __( 'Hero Image (Editable in Elementor)', 'mdv-safety' ), 'type' => \Elementor\Controls_Manager::MEDIA, 'default' => array( 'url' => MDV_THEME_URI . '/assets/images/ig_hero_classroom.jpg' ) ) );
+		$this->add_control( 'hero_image', array( 'label' => __( 'Hero Image (Editable in Elementor)', 'mdv-safety' ), 'type' => \Elementor\Controls_Manager::MEDIA, 'default' => array( 'url' => MDV_THEME_URI . '/assets/images/ig_hero_training.jpg' ) ) );
 		$this->end_controls_section();
 
 		$this->start_controls_section( 'stats_section', array(
@@ -53,7 +53,7 @@ class MDV_Elementor_Hero_Banner extends \Elementor\Widget_Base {
 			'stat3_val'          => $s['stat3_val'] ?? '98%',
 			'stat3_label'        => $s['stat3_label'] ?? 'Satisfaction*',
 			'footnote'           => $s['footnote'] ?? '',
-			'image'              => ! empty( $s['hero_image']['url'] ) ? $s['hero_image']['url'] : MDV_THEME_URI . '/assets/images/ig_hero_classroom.jpg',
+			'image'              => ! empty( $s['hero_image']['url'] ) ? $s['hero_image']['url'] : MDV_THEME_URI . '/assets/images/ig_hero_training.jpg',
 		) );
 	}
 }

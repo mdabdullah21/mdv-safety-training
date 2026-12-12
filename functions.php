@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'MDV_THEME_VERSION', '1.3.0' );
+define( 'MDV_THEME_VERSION', '1.4.0' );
 define( 'MDV_THEME_DIR', get_template_directory() );
 define( 'MDV_THEME_URI', get_template_directory_uri() );
 
@@ -58,11 +58,16 @@ function mdv_safety_enqueue_assets() {
 		null
 	);
 
-	wp_enqueue_style( 'mdv-safety-style', get_stylesheet_uri(), array(), MDV_THEME_VERSION );
-	wp_enqueue_style( 'mdv-safety-components', MDV_THEME_URI . '/assets/css/components.css', array( 'mdv-safety-style' ), MDV_THEME_VERSION );
+	// Version = theme version + file modified time, so browsers always pick up edited assets.
+	$ver = function( $rel ) {
+		$file = MDV_THEME_DIR . '/' . $rel;
+		return MDV_THEME_VERSION . '.' . ( file_exists( $file ) ? filemtime( $file ) : '0' );
+	};
+	wp_enqueue_style( 'mdv-safety-style', get_stylesheet_uri(), array(), $ver( 'style.css' ) );
+	wp_enqueue_style( 'mdv-safety-components', MDV_THEME_URI . '/assets/css/components.css', array( 'mdv-safety-style' ), $ver( 'assets/css/components.css' ) );
 
-	wp_enqueue_script( 'mdv-safety-main', MDV_THEME_URI . '/assets/js/theme.js', array(), MDV_THEME_VERSION, true );
-	wp_enqueue_script( 'mdv-safety-player', MDV_THEME_URI . '/assets/js/course-player.js', array(), MDV_THEME_VERSION, true );
+	wp_enqueue_script( 'mdv-safety-main', MDV_THEME_URI . '/assets/js/theme.js', array(), $ver( 'assets/js/theme.js' ), true );
+	wp_enqueue_script( 'mdv-safety-player', MDV_THEME_URI . '/assets/js/course-player.js', array(), $ver( 'assets/js/course-player.js' ), true );
 
 	$stripe_pk = get_option( 'mdv_stripe_publishable_key', '' );
 	if ( ! empty( $stripe_pk ) ) {
@@ -74,12 +79,15 @@ function mdv_safety_enqueue_assets() {
 		'nonce'       => wp_create_nonce( 'wp_rest' ),
 		'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
 		'stripeKey'   => $stripe_pk,
-		'currency'    => get_option( 'mdv_currency', 'EUR' ),
+		'currency'    => mdv_get_currency(),
+		'currencySymbol' => mdv_currency_symbol(),
+		'sandbox'     => empty( get_option( 'mdv_stripe_secret_key', '' ) ),
 		'vatRate'     => floatval( get_option( 'mdv_vat_rate', 18 ) ),
 		'whatsapp'    => preg_replace( '/[^0-9]/', '', get_option( 'mdv_whatsapp_number', '35699764900' ) ),
 		'isLoggedIn'  => is_user_logged_in(),
 		'currentUser' => is_user_logged_in() ? wp_get_current_user()->display_name : '',
 		'portalUrl'   => esc_url( home_url( '/business-portal/' ) ),
+		'accountUrl'  => esc_url_raw( add_query_arg( 'mdv_account', '1', home_url( '/' ) ) ),
 		'coursesUrl'  => esc_url( get_post_type_archive_link( 'hs_course' ) ),
 	) );
 }
@@ -89,13 +97,22 @@ add_action( 'wp_enqueue_scripts', 'mdv_safety_enqueue_assets' );
  * Load modular theme components
  */
 require_once MDV_THEME_DIR . '/inc/icons.php';
+require_once MDV_THEME_DIR . '/inc/access.php';
 require_once MDV_THEME_DIR . '/inc/database.php';
 require_once MDV_THEME_DIR . '/inc/cpt-courses.php';
+require_once MDV_THEME_DIR . '/inc/course-categories.php';
 require_once MDV_THEME_DIR . '/inc/payments-accounting.php';
 require_once MDV_THEME_DIR . '/inc/business-portal.php';
 require_once MDV_THEME_DIR . '/inc/rest-api.php';
 require_once MDV_THEME_DIR . '/inc/chatbot-whatsapp.php';
+require_once MDV_THEME_DIR . '/inc/dashboards.php';
 require_once MDV_THEME_DIR . '/inc/admin-settings.php';
+require_once MDV_THEME_DIR . '/inc/launch-checklist.php';
+require_once MDV_THEME_DIR . '/inc/admin-menu.php';
+require_once MDV_THEME_DIR . '/inc/admin-learners.php';
+require_once MDV_THEME_DIR . '/inc/auth-pages.php';
+require_once MDV_THEME_DIR . '/inc/trainers.php';
+require_once MDV_THEME_DIR . '/inc/test-data.php';
 require_once MDV_THEME_DIR . '/inc/demo-importer.php';
 require_once MDV_THEME_DIR . '/inc/elementor/widgets-loader.php';
 
